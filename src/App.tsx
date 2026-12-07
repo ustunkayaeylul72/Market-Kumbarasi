@@ -27,7 +27,7 @@ import {
 import { CATEGORIES, STORE_LIST, STORES } from './data/stores';
 import { findAlertMatches, formatTL, matchCampaigns, normalizeTr } from './utils/matcher';
 import { storage } from './utils/storage';
-import { generateGeminiSuggestions, generateLocalSuggestions } from './utils/recipes';
+import { generateFreeAiSuggestions, generateGeminiSuggestions, generateLocalSuggestions } from './utils/recipes';
 import { CampaignCard } from './components/CampaignCard';
 import { BoughtModal } from './components/BoughtModal';
 import { BottomNav } from './components/BottomNav';
@@ -226,11 +226,11 @@ export default function App() {
       if (geminiKey.trim()) {
         const aiRes = await generateGeminiSuggestions(geminiKey.trim(), target, pantry);
         setRecipes(aiRes);
-        setRecipeStatus(`Gemini AI ile "${target}" için ${aiRes.length} öneri üretildi.`);
+        setRecipeStatus(`Gemini AI ile "${target}" için ${aiRes.length} canlı öneri üretildi.`);
       } else {
-        const localRes = generateLocalSuggestions(target, pantry);
-        setRecipes(localRes);
-        setRecipeStatus(`Akıllı Yerel Motor ile "${target}" için ${localRes.length} öneri hazırlandı (Canlı AI için Gemini API anahtarı ekleyebilirsiniz).`);
+        const aiRes = await generateFreeAiSuggestions(target, pantry);
+        setRecipes(aiRes);
+        setRecipeStatus(`Yapay Zekâ ile "${target}" için ${aiRes.length} canlı öneri üretildi.`);
       }
     } catch {
       const localRes = generateLocalSuggestions(target, pantry);
@@ -241,7 +241,7 @@ export default function App() {
   };
 
   const setErrorFallback = (localRes: RecipeSuggestion[], target: string) => {
-    setRecipeError('Gemini API yanıt vermedi (anahtarınızı kontrol edin); yerel akıllı öneriler gösteriliyor.');
+    setRecipeError('Yapay zekâ servisine şu an ulaşılamadı; yerel akıllı öneriler gösteriliyor.');
     setRecipes(localRes);
     setRecipeStatus(`Yerel Motor: "${target}" için ${localRes.length} öneri.`);
   };
@@ -383,11 +383,11 @@ export default function App() {
               filteredCampaigns.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 space-y-3">
                   <p>
-                    {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore)
+                    {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons', 'eve'].includes(selectedStore)
                       ? `${STORES[selectedStore].name} için ürün bazlı fiyat yerine resmî afiş ve katalog bağlantıları sunulmaktadır.`
                       : 'Aramanızla eşleşen kampanya bulunamadı.'}
                   </p>
-                  {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore) && (
+                  {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons', 'eve'].includes(selectedStore) && (
                     <button
                       type="button"
                       onClick={() => setKesfetMode('afisler')}

@@ -281,17 +281,58 @@ export function generateLocalSuggestions(
   ];
 }
 
+function parseAiJson(raw: string): RecipeSuggestion[] {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed = JSON.parse(cleaned);
+  if (Array.isArray(parsed)) return parsed as RecipeSuggestion[];
+  if (parsed && Array.isArray(parsed.recipes)) return parsed.recipes as RecipeSuggestion[];
+  throw new Error('Geçersiz JSON formatı');
+}
+
+function buildAiPrompt(purchasedItem: string, pantryItems: string[]): string {
+  return `Kullanıcı Market Kumbarası uygulamasında "${purchasedItem}" ürününü satın aldı.
+Evdeki mevcut malzemeler/araçlar: ${pantryItems.join(', ') || 'temel mutfak malzemeleri'}.
+Eğer ürün gıda ise bu ürünü ve evdeki malzemeleri değerlendiren 3 pratik, ekonomik Türk mutfağı tarifi öner.
+Eğer ürün gıda dışı (örneğin iplik, hobi, kişisel bakım vb.) ise eldeki malzemeye uygun 2 proje/kullanım fikri ve tahmini maliyet öner.
+Sadece geçerli bir JSON dizisi döndür (başka hiçbir açıklama yazma):
+[{"id":"1","title":"...","type":"yemek","prepTime":"20 dk","servingsOrSize":"3 kişilik","usedIngredients":["..."],"extraNeeded":["..."],"steps":["..."],"costNote":"opsiyonel"}]`;
+}
+
+export async function generateFreeAiSuggestions(
+  purchasedItem: string,
+  pantryItems: string[],
+): Promise<RecipeSuggestion[]> {
+  const prompt = buildAiPrompt(purchasedItem, pantryItems);
+  const res = await fetch('https://text.pollinations.ai/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messages: [
+        { role: 'system', content: 'Sen Türkçe konuşan pratik bir mutfak ve ev ekonomisi asistanısın. Sadece geçerli JSON dizisi döndür.' },
+        { role: 'user', content: prompt },
+      ],
+      model: 'openai',
+      jsonMode: true,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`AI servisi hatası: ${res.status}`);
+  }
+  const text = await res.text();
+  return parseAiJson(text);
+}
+
 export async function generateGeminiSuggestions(
   apiKey: string,
   purchasedItem: string,
   pantryItems: string[],
 ): Promise<RecipeSuggestion[]> {
-  const prompt = `Kullanıcı Market Kumbarası uygulamasında "${purchasedItem}" ürününü satın aldı.
-Evdeki mevcut malzemeler/araçlar: ${pantryItems.join(', ') || 'temel mutfak malzemeleri'}.
-Eğer ürün gıda ise bu ürünü ve evdeki malzemeleri değerlendiren 3 pratik ve ekonomik Türk mutfağı tarifi öner.
-Eğer ürün gıda dışı (örneğin iplik, hobi, kişisel bakım vb.) ise eldeki malzemeye uygun 2 proje/kullanım fikri ve tahmini maliyet öner.
-Sadece geçerli bir JSON dizisi döndür:
-[{"id":"1","title":"...","type":"yemek","prepTime":"20 dk","servingsOrSize":"3 kişilik","usedIngredients":["..."],"extraNeeded":["..."],"steps":["..."],"costNote":"opsiyonel"}]`;
+  const prompt = buildAiPrompt(purchasedItem, pantryItems);
 
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -311,5 +352,5 @@ Sadece geçerli bir JSON dizisi döndür:
   const data = await res.json();
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Boş yanıt');
-  return JSON.parse(text) as RecipeSuggestion[];
+  return parseAiJson(text);
 }

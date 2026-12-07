@@ -286,7 +286,7 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
         "badge": "Resmî Katalog",
     }]
     try:
-        raw = fetch_text("https://www.eveshop.com.tr/products.json?limit=60")
+        raw = fetch_text("https://www.eveshop.com.tr/products.json?limit=250")
         data = json.loads(raw)
         for p in data.get("products", []):
             variants = p.get("variants") or []
@@ -301,8 +301,8 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
                 continue
             comp_raw = v.get("compare_at_price")
             orig = float(comp_raw) if comp_raw else None
-            if orig and orig <= price:
-                orig = None
+            if not orig or orig <= price:
+                continue
             title = p.get("title", "").strip()
             if not title:
                 continue
@@ -310,12 +310,8 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
             imgs = p.get("images") or []
             img_url = imgs[0].get("src", "") if imgs else ""
             handle = p.get("handle", "")
-            discount_pct = round(((orig - price) / orig) * 100) if orig else None
-            promo_summary = (
-                f"%{discount_pct} indirim • Normalde {orig:.2f} TL, kasada {price:.2f} TL"
-                if orig and discount_pct
-                else f"Kasada {price:.2f} TL • {unit_qty}"
-            )
+            discount_pct = round(((orig - price) / orig) * 100)
+            promo_summary = f"%{discount_pct} indirim • Normalde {orig:.2f} TL, kasada {price:.2f} TL"
             campaigns.append({
                 "id": f"eve-{p.get('id')}",
                 "storeId": "eve",
@@ -326,7 +322,7 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
                 "originalPrice": orig,
                 "unitQuantity": unit_qty,
                 "unitPriceLabel": compute_unit_label(price, unit_qty),
-                "promoType": "standart_indirim" if orig else "aktuel",
+                "promoType": "standart_indirim",
                 "promoSummary": promo_summary,
                 "validFrom": "Güncel",
                 "validUntil": "Stoklarla sınırlı",
@@ -336,7 +332,7 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
                 "sourceUrl": f"https://www.eveshop.com.tr/products/{handle}" if handle else "https://www.eveshop.com.tr/kampanyalar",
                 "verifiedAt": NOW_ISO,
             })
-            if len(campaigns) >= 18:
+            if len(campaigns) >= 40:
                 break
     except Exception as e:
         print(f"[WARN] EVE collector error: {e}")
@@ -418,6 +414,11 @@ def collect_migros() -> list[dict]:
     queries = [
         "https://www.migros.com.tr/rest/products/search?q=indirim",
         "https://www.migros.com.tr/rest/products/search?q=1+alana+1+bedava",
+        "https://www.migros.com.tr/rest/products/search?q=sut",
+        "https://www.migros.com.tr/rest/products/search?q=peynir",
+        "https://www.migros.com.tr/rest/products/search?q=temizlik",
+        "https://www.migros.com.tr/rest/products/search?q=kisisel+bakim",
+        "https://www.migros.com.tr/rest/products/search?q=kahve",
     ]
     migros_headers = {**HEADERS, "Accept": "application/json"}
     for url in queries:
@@ -445,6 +446,19 @@ def collect_migros() -> list[dict]:
                 if not orig and not tags:
                     continue
 
+                tag_text = " • ".join(tags)
+                sepet_m = re.search(r"(\d+\s*TL\s*Sepette)\s*([\d.,]+)\s*TL", tag_text, re.I)
+                card_cond = tag_text if tag_text else "Money Kart / Sanal Market"
+                if sepet_m and not orig:
+                    try:
+                        sepet_price = float(sepet_m.group(2).replace(".", "").replace(",", "."))
+                        if 0 < sepet_price < price:
+                            orig = price
+                            price = sepet_price
+                            card_cond = sepet_m.group(1)
+                    except ValueError:
+                        pass
+
                 brand = (p.get("brand") or {}).get("name") or "Migros"
                 unit_qty = extract_unit_quantity(title)
                 imgs = p.get("images") or []
@@ -455,7 +469,6 @@ def collect_migros() -> list[dict]:
                 pretty = p.get("prettyName") or ""
                 src_url = f"https://www.migros.com.tr/{pretty}" if pretty else "https://www.migros.com.tr/kampanyalar"
 
-                tag_text = " • ".join(tags)
                 is_1p1 = any("1 alana 1" in t.lower() or "1+1" in t.lower() for t in tags)
                 if is_1p1:
                     promo_type = "1_alana_1_bedava"
@@ -482,13 +495,13 @@ def collect_migros() -> list[dict]:
                     "promoSummary": promo_summary,
                     "validFrom": "Güncel Dönem",
                     "validUntil": "Migros Sanal Market",
-                    "cardCondition": tag_text if tag_text else "Money Kart / Sanal Market",
+                    "cardCondition": card_cond,
                     "regionConstraint": "Migros & Sanal Market",
                     "imageUrl": img_url,
                     "sourceUrl": src_url,
                     "verifiedAt": NOW_ISO,
                 })
-                if len(campaigns) >= 45:
+                if len(campaigns) >= 120:
                     break
         except Exception as e:
             print(f"[WARN] Migros collector error ({url}): {e}")
