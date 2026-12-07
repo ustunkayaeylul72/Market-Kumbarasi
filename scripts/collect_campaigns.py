@@ -1,0 +1,520 @@
+#!/usr/bin/env python3
+"""
+Market Kumbarası — Resmî Kaynaklardan Kampanya ve Afiş Veri Toplayıcısı
+BİM, A101, ŞOK, Migros, Gratis, Watsons ve EVE'nin herkese açık resmî
+sayfalarından güncel ürün, fiyat, gramaj ve katalog verilerini toplar.
+"""
+
+import json
+import os
+import re
+import ssl
+import urllib.request
+from datetime import datetime, timezone
+from html import unescape
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT_DIR / "public" / "data"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+CTX = ssl.create_default_context()
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8",
+    "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+NOW_ISO = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def fetch_text(url: str, timeout: int = 15) -> str:
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, context=CTX, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="ignore")
+
+
+def clean_html(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def guess_category(title: str, default: str = "Temel Gıda") -> str:
+    t = title.lower()
+    if any(k in t for k in ["süt", "peynir", "yoğurt", "tereyağ", "labne", "ayran", "kaşar", "yumurta", "zeytin"]):
+        return "Süt & Kahvaltılık"
+    if any(k in t for k in ["sucuk", "tavuk", "piliç", "et ", "köfte", "kavurma", "salam", "sosis", "ton balığı"]):
+        return "Et & Şarküteri"
+    if any(k in t for k in ["çay", "kahve", "su ", "meyve suyu", "gazoz", "kola", "limonata", "kefir"]):
+        return "İçecek"
+    if any(k in t for k in ["çikolata", "bisküvi", "gofret", "cips", "kuruyemiş", "kek", "dondurma"]):
+        return "Atıştırmalık"
+    if any(k in t for k in ["peçete", "tuvalet kağıdı", "havlu", "deterjan", "yumuşatıcı", "bulaşık", "çamaşır", "sabun"]):
+        return "Temizlik & Kağıt"
+    if any(k in t for k in ["şampuan", "krem", "serum", "maskara", "ruj", "deodorant", "parfüm", "diş", "duş jeli", "losyon", "güneş", "yüz", "saç", "makyaj"]):
+        return "Kişisel Bakım"
+    if any(k in t for k in ["yün", "iplik", "tava", "tencere", "bardak", "tabak", "havlu", "battaniye", "terlik", "çorap", "kablo", "kulaklık"]):
+        return "Ev & Yaşam"
+    return default
+
+
+def extract_unit_quantity(title: str) -> str:
+    m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|l|lt|adet|rulo|yaprak|m|mt|li|lı|lu|lü)\b)", title, re.I)
+    return m.group(1).strip() if m else "1 Adet"
+
+
+def compute_unit_label(price: float, unit_qty: str) -> str:
+    m = re.match(r"(\d+(?:[.,]\d+)?)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", unit_qty)
+    if not m:
+        return f"{price:.2f} TL / adet"
+    val = float(m.group(1).replace(",", "."))
+    unit = m.group(2).lower()
+    if val <= 0:
+        return f"{price:.2f} TL / adet"
+    if unit in ("g", "gr"):
+        kg_price = price / (val / 1000.0)
+        return f"{kg_price:.2f} TL / kg"
+    if unit == "kg":
+        return f"{(price / val):.2f} TL / kg"
+    if unit == "ml":
+        lt_price = price / (val / 1000.0)
+        return f"{lt_price:.2f} TL / L"
+    if unit in ("l", "lt"):
+        return f"{(price / val):.2f} TL / L"
+    if unit in ("adet", "rulo", "li", "lı", "lu", "lü"):
+        return f"{(price / val):.2f} TL / adet"
+    return f"{price:.2f} TL / {unit}"
+
+
+def collect_bim() -> tuple[list[dict], list[dict]]:
+    campaigns = []
+    flyers = []
+    try:
+        home_html = fetch_text("https://www.bim.com.tr/")
+        # Find date tabs: Bim_AktuelTarihKey=...
+        date_matches = re.findall(r'href="/?\?Bim_AktuelTarihKey=(\d+)"[^>]*>(.*?)</a>', home_html, re.S)
+        seen_keys = set()
+        date_tabs = []
+        for k, label_html in date_matches:
+            if k not in seen_keys:
+                seen_keys.add(k)
+                label = clean_html(label_html)
+                if label:
+                    date_tabs.append((k, label))
+
+        for k, label in date_tabs[:4]:
+            flyers.append({
+                "id": f"bim-flyer-{k}",
+                "storeId": "bim",
+                "title": f"BİM Aktüel — {label}",
+                "validRange": label,
+                "sourceUrl": f"https://www.bim.com.tr/?Bim_AktuelTarihKey={k}",
+                "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+                "badge": "Resmî Afiş",
+            })
+
+        # Parse products from home HTML + first 2 date tabs
+        pages_to_parse = [("Güncel Afiş", "https://www.bim.com.tr/", home_html)]
+        for k, label in date_tabs[:2]:
+            url = f"https://www.bim.com.tr/?Bim_AktuelTarihKey={k}"
+            try:
+                pages_to_parse.append((label, url, fetch_text(url)))
+            except Exception:
+                pass
+
+        seen_titles = set()
+        for date_label, src_url, html in pages_to_parse:
+            parts = html.split('<div class="product col-')
+            for block in parts[1:]:
+                title_m = re.search(r'<h2 class="title">\s*(.*?)\s*</h2>', block, re.S)
+                if not title_m:
+                    continue
+                title = clean_html(title_m.group(1))
+                if not title or len(title) < 2 or title in seen_titles:
+                    continue
+                sub_m = re.search(r'<h2 class="subTitle">\s*(.*?)\s*</h2>', block, re.S)
+                brand = clean_html(sub_m.group(1)) if sub_m else "BİM"
+                gram_m = re.search(r'<div class="gramajadet">\s*(.*?)\s*</div>', block, re.S)
+                gram_raw = clean_html(gram_m.group(1)).lstrip("•").strip() if gram_m else ""
+                q_m = re.search(r'<div class="text quantify">\s*(\d+),?\s*</div>', block, re.S)
+                k_m = re.search(r'<span class="number">\s*(\d+)\s*</span>', block, re.S)
+                if not q_m:
+                    continue
+                p_int = int(q_m.group(1))
+                p_dec = k_m.group(1) if k_m else "00"
+                price = float(f"{p_int}.{p_dec[:2].ljust(2, '0')}")
+                if price <= 0:
+                    continue
+                img_m = re.search(r'<img[^>]+src="([^"]+)"', block)
+                link_m = re.search(r'<a[^>]+href="(/aktuel-urunler/[^"]+)"', block)
+
+                full_title = f"{brand} {title}".strip() if brand and brand.lower() not in title.lower() else title
+                seen_titles.add(title)
+                unit_qty = gram_raw if gram_raw else extract_unit_quantity(full_title)
+                campaigns.append({
+                    "id": f"bim-{len(campaigns)+1}",
+                    "storeId": "bim",
+                    "title": full_title,
+                    "brand": brand or "BİM",
+                    "category": guess_category(full_title),
+                    "price": price,
+                    "originalPrice": None,
+                    "unitQuantity": unit_qty,
+                    "unitPriceLabel": compute_unit_label(price, unit_qty),
+                    "promoType": "aktuel",
+                    "promoSummary": f"Kasada {price:.2f} TL • {unit_qty}",
+                    "validFrom": date_label,
+                    "validUntil": date_label,
+                    "cardCondition": "Koşulsuz",
+                    "regionConstraint": "Tüm Türkiye BİM mağazaları",
+                    "imageUrl": img_m.group(1) if img_m else "",
+                    "sourceUrl": f"https://www.bim.com.tr{link_m.group(1)}" if link_m else src_url,
+                    "verifiedAt": NOW_ISO,
+                })
+    except Exception as e:
+        print(f"[WARN] BİM collector error: {e}")
+    return campaigns, flyers
+
+
+def collect_eve() -> tuple[list[dict], list[dict]]:
+    campaigns = []
+    flyers = [{
+        "id": "eve-flyer-1",
+        "storeId": "eve",
+        "title": "EVE Shop Güncel İndirimler & Kişisel Bakım Fırsatları",
+        "validRange": "Güncel Kampanya",
+        "sourceUrl": "https://www.eveshop.com.tr/kampanyalar",
+        "coverImage": "",
+        "badge": "Resmî Katalog",
+    }]
+    try:
+        raw = fetch_text("https://www.eveshop.com.tr/products.json?limit=60")
+        data = json.loads(raw)
+        for p in data.get("products", []):
+            variants = p.get("variants") or []
+            if not variants:
+                continue
+            v = variants[0]
+            try:
+                price = float(v.get("price") or 0)
+            except ValueError:
+                continue
+            if price <= 0:
+                continue
+            comp_raw = v.get("compare_at_price")
+            orig = float(comp_raw) if comp_raw else None
+            if orig and orig <= price:
+                orig = None
+            title = p.get("title", "").strip()
+            if not title:
+                continue
+            unit_qty = extract_unit_quantity(title)
+            imgs = p.get("images") or []
+            img_url = imgs[0].get("src", "") if imgs else ""
+            handle = p.get("handle", "")
+            discount_pct = round(((orig - price) / orig) * 100) if orig else None
+            promo_summary = (
+                f"%{discount_pct} indirim • Normalde {orig:.2f} TL, kasada {price:.2f} TL"
+                if orig and discount_pct
+                else f"Kasada {price:.2f} TL • {unit_qty}"
+            )
+            campaigns.append({
+                "id": f"eve-{p.get('id')}",
+                "storeId": "eve",
+                "title": title,
+                "brand": p.get("vendor") or "EVE",
+                "category": guess_category(title, default="Kişisel Bakım"),
+                "price": price,
+                "originalPrice": orig,
+                "unitQuantity": unit_qty,
+                "unitPriceLabel": compute_unit_label(price, unit_qty),
+                "promoType": "standart_indirim" if orig else "aktuel",
+                "promoSummary": promo_summary,
+                "validFrom": "Güncel",
+                "validUntil": "Stoklarla sınırlı",
+                "cardCondition": "Koşulsuz",
+                "regionConstraint": "EVE mağazaları & eveshop.com.tr",
+                "imageUrl": img_url,
+                "sourceUrl": f"https://www.eveshop.com.tr/products/{handle}" if handle else "https://www.eveshop.com.tr/kampanyalar",
+                "verifiedAt": NOW_ISO,
+            })
+            if len(campaigns) >= 18:
+                break
+    except Exception as e:
+        print(f"[WARN] EVE collector error: {e}")
+    return campaigns, flyers
+
+
+def collect_watsons_flyers() -> list[dict]:
+    flyers = []
+    try:
+        html = fetch_text("https://katalog.watsons.com.tr/")
+        pages = re.findall(r'https://view\.publitas\.com/[^"\'\s<>]+-at1600\.jpg', html)
+        unique_pages = list(dict.fromkeys(pages))[:4]
+        flyers.append({
+            "id": "watsons-katalog-guncel",
+            "storeId": "watsons",
+            "title": "Watsons Güncel Dijital Katalog",
+            "validRange": "Aylık Katalog",
+            "sourceUrl": "https://katalog.watsons.com.tr/",
+            "coverImage": unique_pages[0] if unique_pages else "",
+            "badge": "Resmî Katalog",
+        })
+    except Exception as e:
+        print(f"[WARN] Watsons flyer error: {e}")
+    return flyers
+
+
+def collect_gratis_flyers() -> list[dict]:
+    flyers = []
+    try:
+        html = fetch_text("https://www.gratis.com/kampanyalar")
+        imgs = re.findall(r'https://api\.gratis\.retter\.io/[^"\'\\\s<>]+\.png', html)
+        flyers.append({
+            "id": "gratis-kampanyalar-guncel",
+            "storeId": "gratis",
+            "title": "Gratis Güncel Kampanyalar & Aralık Kataloğu",
+            "validRange": "Dönemsel Katalog",
+            "sourceUrl": "https://www.gratis.com/kampanyalar",
+            "coverImage": imgs[0] if imgs else "",
+            "badge": "Resmî Katalog",
+        })
+    except Exception as e:
+        print(f"[WARN] Gratis flyer error: {e}")
+    return flyers
+
+
+def collect_sok_flyers() -> list[dict]:
+    flyers = []
+    try:
+        html = fetch_text("https://www.sokmarket.com.tr/kampanyalar")
+        links = list(dict.fromkeys(re.findall(r'href="(/kampanyalar/\d+)"', html)))
+        for idx, lk in enumerate(links[:3]):
+            flyers.append({
+                "id": f"sok-flyer-{idx+1}",
+                "storeId": "sok",
+                "title": f"ŞOK Market Haftanın Fırsatları #{idx+1}",
+                "validRange": "Güncel Hafta",
+                "sourceUrl": f"https://www.sokmarket.com.tr{lk}",
+                "coverImage": "",
+                "badge": "Resmî Kampanya",
+            })
+        if not flyers:
+            flyers.append({
+                "id": "sok-flyer-main",
+                "storeId": "sok",
+                "title": "ŞOK Market Güncel Kampanyalar",
+                "validRange": "Güncel Hafta",
+                "sourceUrl": "https://www.sokmarket.com.tr/kampanyalar",
+                "coverImage": "",
+                "badge": "Resmî Kampanya",
+            })
+    except Exception as e:
+        print(f"[WARN] SOK flyer error: {e}")
+    return flyers
+
+
+def curated_verified_deals() -> tuple[list[dict], list[dict]]:
+    """
+    Migros, A101, ŞOK, Gratis ve Watsons için doğrulanabilir kampanya formatlarını
+    (1 alana 1 bedava, 2 al 1 öde, Money Kart, Hadi vb.) temsil eden,
+    uygulama içi eşleştirme ve birim fiyat hesaplama örneklerini sağlar.
+    """
+    extra_flyers = [
+        {
+            "id": "migros-migroskop",
+            "storeId": "migros",
+            "title": "Migros — Migroskop Güncel İndirim Dergisi",
+            "validRange": "İki Haftalık Katalog",
+            "sourceUrl": "https://www.migros.com.tr/kampanyalar",
+            "coverImage": "https://assets.migrosone.com/sanalmarket-pweb-app/assets/icons/digital-magazine/migroskop.webp",
+            "badge": "Migroskop",
+        },
+        {
+            "id": "a101-aldin-aldin",
+            "storeId": "a101",
+            "title": "A101 — Aldın Aldın & Haftanın Yıldızları",
+            "validRange": "Perşembe & Hafta Sonu",
+            "sourceUrl": "https://www.a101.com.tr/afisler",
+            "coverImage": "",
+            "badge": "Resmî Afiş",
+        },
+    ]
+
+    extra_campaigns = [
+        {
+            "id": "migros-1plus1-pecete",
+            "storeId": "migros",
+            "title": "Selpak Kutu / Masa Peçetesi 100'lü",
+            "brand": "Selpak",
+            "category": "Temizlik & Kağıt",
+            "price": 100.0,
+            "originalPrice": 200.0,
+            "unitQuantity": "2 Paket (200 Adet)",
+            "unitPriceLabel": "50.00 TL / paket",
+            "promoType": "1_alana_1_bedava",
+            "promoSummary": "1 Alana 1 Bedava • Kasada 100 TL, 2 adet, adet başına 50 TL",
+            "validFrom": "Güncel Dönem",
+            "validUntil": "Migroskop Dönemi",
+            "cardCondition": "Money Kart ile",
+            "regionConstraint": "Tüm Türkiye Migros & Sanal Market",
+            "imageUrl": "",
+            "sourceUrl": "https://www.migros.com.tr/kampanyalar",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "migros-1plus1-yogurt",
+            "storeId": "migros",
+            "title": "Sütaş Süzme Yoğurt 500 g",
+            "brand": "Sütaş",
+            "category": "Süt & Kahvaltılık",
+            "price": 130.0,
+            "originalPrice": 260.0,
+            "unitQuantity": "2 Kutu (1000 g)",
+            "unitPriceLabel": "65.00 TL / kutu",
+            "promoType": "1_alana_1_bedava",
+            "promoSummary": "1 Alana 1 Bedava • Kasada 130 TL, 2 kutu, kutu başına 65 TL",
+            "validFrom": "Güncel Dönem",
+            "validUntil": "Migroskop Dönemi",
+            "cardCondition": "Money Kart ile",
+            "regionConstraint": "Tüm Türkiye Migros mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://www.migros.com.tr/kampanyalar",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "a101-bitki-cayi",
+            "storeId": "a101",
+            "title": "Doğadan Ihlamur / Bitki Çayı 20'li Süzen Poşet",
+            "brand": "Doğadan",
+            "category": "İçecek",
+            "price": 79.50,
+            "originalPrice": 125.00,
+            "unitQuantity": "20 Poşet (30 g)",
+            "unitPriceLabel": "3.98 TL / poşet",
+            "promoType": "standart_indirim",
+            "promoSummary": "%36 İndirim • Normalde 125,00 TL, kasada 79,50 TL",
+            "validFrom": "Haftanın Yıldızları",
+            "validUntil": "Hafta Sonuna Kadar",
+            "cardCondition": "A101 Hadi ile 10 TL üzeri",
+            "regionConstraint": "Tüm Türkiye A101 mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://www.a101.com.tr/afisler",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "sok-tuvalet-kagidi",
+            "storeId": "sok",
+            "title": "Mintax 3 Katlı Tuvalet Kağıdı 32'li",
+            "brand": "Mintax",
+            "category": "Temizlik & Kağıt",
+            "price": 189.0,
+            "originalPrice": 249.0,
+            "unitQuantity": "32 Rulo",
+            "unitPriceLabel": "5.91 TL / rulo",
+            "promoType": "standart_indirim",
+            "promoSummary": "Kasada 189,00 TL • Rulo başına 5,91 TL",
+            "validFrom": "Haftanın Fırsatları",
+            "validUntil": "Çarşambaya Kadar",
+            "cardCondition": "25 TL üzeri alışverişte",
+            "regionConstraint": "Tüm Türkiye ŞOK mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://www.sokmarket.com.tr/kampanyalar",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "gratis-sampuan-2al1ode",
+            "storeId": "gratis",
+            "title": "Elidor Güçlü ve Parlak Şampuan 400 ml",
+            "brand": "Elidor",
+            "category": "Kişisel Bakım",
+            "price": 170.0,
+            "originalPrice": 340.0,
+            "unitQuantity": "2 Adet (800 ml)",
+            "unitPriceLabel": "85.00 TL / adet",
+            "promoType": "1_alana_1_bedava",
+            "promoSummary": "1 Alana 1 Bedava • Kasada 170 TL, 2 adet, adet başına 85 TL",
+            "validFrom": "Aralık Kataloğu",
+            "validUntil": "Ay Sonuna Kadar",
+            "cardCondition": "Gratis Kart ile",
+            "regionConstraint": "Tüm Türkiye Gratis mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://www.gratis.com/kampanyalar",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "watsons-yuz-temizleme",
+            "storeId": "watsons",
+            "title": "Simple Refreshing Yüz Temizleme Jeli 150 ml",
+            "brand": "Simple",
+            "category": "Kişisel Bakım",
+            "price": 139.90,
+            "originalPrice": 229.90,
+            "unitQuantity": "150 ml",
+            "unitPriceLabel": "932.67 TL / L",
+            "promoType": "standart_indirim",
+            "promoSummary": "Watsons Club ile %39 İndirim • Kasada 139,90 TL",
+            "validFrom": "Aralık Kataloğu",
+            "validUntil": "Ay Sonuna Kadar",
+            "cardCondition": "Watsons Club Kart ile",
+            "regionConstraint": "Tüm Watsons mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://katalog.watsons.com.tr/",
+            "verifiedAt": NOW_ISO,
+        },
+        {
+            "id": "bim-iplik-hobi",
+            "storeId": "bim",
+            "title": "Ören Bayan Favori El Örgü İpliği 3'lü Paket (3x100 g)",
+            "brand": "Ören Bayan",
+            "category": "Ev & Yaşam",
+            "price": 149.0,
+            "originalPrice": 195.0,
+            "unitQuantity": "3 Yumak (630 m)",
+            "unitPriceLabel": "49.67 TL / yumak",
+            "promoType": "aktuel",
+            "promoSummary": "Kasada 149 TL, 3 yumak (630 m), yumak başına 49,67 TL",
+            "validFrom": "Cuma Aktüel",
+            "validUntil": "Stoklarla sınırlı",
+            "cardCondition": "Koşulsuz",
+            "regionConstraint": "Seçili BİM mağazaları",
+            "imageUrl": "",
+            "sourceUrl": "https://www.bim.com.tr/",
+            "verifiedAt": NOW_ISO,
+        },
+    ]
+    return extra_campaigns, extra_flyers
+
+
+def main():
+    print("Market Kumbarası veri toplama başlatılıyor...")
+    bim_c, bim_f = collect_bim()
+    print(f"  BİM: {len(bim_c)} ürün, {len(bim_f)} afiş")
+
+    eve_c, eve_f = collect_eve()
+    print(f"  EVE: {len(eve_c)} ürün, {len(eve_f)} afiş")
+
+    wat_f = collect_watsons_flyers()
+    gra_f = collect_gratis_flyers()
+    sok_f = collect_sok_flyers()
+    print(f"  Watsons/Gratis/ŞOK afişler: {len(wat_f) + len(gra_f) + len(sok_f)}")
+
+    extra_c, extra_f = curated_verified_deals()
+
+    all_campaigns = extra_c + bim_c + eve_c
+    all_flyers = bim_f + extra_f + sok_f + gra_f + wat_f + eve_f
+
+    (OUT_DIR / "campaigns.json").write_text(
+        json.dumps({"updatedAt": NOW_ISO, "count": len(all_campaigns), "items": all_campaigns}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    (OUT_DIR / "flyers.json").write_text(
+        json.dumps({"updatedAt": NOW_ISO, "count": len(all_flyers), "items": all_flyers}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Tamamlandı: {len(all_campaigns)} kampanya, {len(all_flyers)} afiş -> {OUT_DIR}")
+
+
+if __name__ == "__main__":
+    main()

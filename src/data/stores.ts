@@ -1,0 +1,88 @@
+import { StoreId, StoreInfo } from '../types';
+
+export const STORES: Record<StoreId, StoreInfo> = {
+  bim: {
+    id: 'bim',
+    name: 'BİM',
+    shortName: 'BİM',
+    color: '#DC2626',
+    bgLight: 'bg-red-50 border-red-200',
+    textColor: 'text-red-700',
+    officialUrl: 'https://www.bim.com.tr/',
+    category: 'market',
+  },
+  a101: {
+    id: 'a101',
+    name: 'A101',
+    shortName: 'A101',
+    color: '#0284C7',
+    bgLight: 'bg-sky-50 border-sky-200',
+    textColor: 'text-sky-700',
+    officialUrl: 'https://www.a101.com.tr/afisler',
+    category: 'market',
+  },
+  sok: {
+    id: 'sok',
+    name: 'ŞOK Market',
+    shortName: 'ŞOK',
+    color: '#CA8A04',
+    bgLight: 'bg-amber-50 border-amber-200',
+    textColor: 'text-amber-800',
+    officialUrl: 'https://www.sokmarket.com.tr/kampanyalar',
+    category: 'market',
+  },
+  migros: {
+    id: 'migros',
+    name: 'Migros',
+    shortName: 'Migros',
+    color: '#EA580C',
+    bgLight: 'bg-orange-50 border-orange-200',
+    textColor: 'text-orange-700',
+    officialUrl: 'https://www.migros.com.tr/kampanyalar',
+    category: 'market',
+  },
+  gratis: {
+    id: 'gratis',
+    name: 'Gratis',
+    shortName: 'Gratis',
+    color: '#7E22CE',
+    bgLight: 'bg-purple-50 border-purple-200',
+    textColor: 'text-purple-700',
+    officialUrl: 'https://www.gratis.com/kampanyalar',
+    category: 'kisisel_bakim',
+  },
+  watsons: {
+    id: 'watsons',
+    name: 'Watsons',
+    shortName: 'Watsons',
+    color: '#0D9488',
+    bgLight: 'bg-teal-50 border-teal-200',
+    textColor: 'text-teal-700',
+    officialUrl: 'https://katalog.watsons.com.tr/',
+    category: 'kisisel_bakim',
+  },
+  eve: {
+    id: 'eve',
+    name: 'EVE Shop',
+    shortName: 'EVE',
+    color: '#DB2777',
+    bgLight: 'bg-pink-50 border-pink-200',
+    textColor: 'text-pink-700',
+    officialUrl: 'https://www.eveshop.com.tr/kampanyalar',
+    category: 'kisisel_bakim',
+  },
+};
+
+export const STORE_LIST: StoreInfo[] = Object.values(STORES);
+
+export const CATEGORIES = [
+  'Tümü',
+  'Süt & Kahvaltılık',
+  'Et & Şarküteri',
+  'Temel Gıda',
+  'İçecek',
+  'Atıştırmalık',
+  'Temizlik & Kağıt',
+  'Kişisel Bakım',
+  'Ev & Yaşam',
+] as const;
