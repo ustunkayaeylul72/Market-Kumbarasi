@@ -103,27 +103,29 @@ def collect_bim() -> tuple[list[dict], list[dict]]:
                 if label:
                     date_tabs.append((k, label))
 
-        for k, label in date_tabs[:4]:
+        for k, label in date_tabs:
             flyers.append({
                 "id": f"bim-flyer-{k}",
                 "storeId": "bim",
-                "title": f"BİM Aktüel — {label}",
+                "title": f"BİM — {label}",
                 "validRange": label,
                 "sourceUrl": f"https://www.bim.com.tr/?Bim_AktuelTarihKey={k}",
                 "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
                 "badge": "Resmî Afiş",
             })
 
-        # Parse products from home HTML + first 2 date tabs
-        pages_to_parse = [("Güncel Afiş", "https://www.bim.com.tr/", home_html)]
-        for k, label in date_tabs[:2]:
+        # Parse products from ALL BİM date & discount tabs
+        pages_to_parse = []
+        for k, label in date_tabs:
             url = f"https://www.bim.com.tr/?Bim_AktuelTarihKey={k}"
             try:
                 pages_to_parse.append((label, url, fetch_text(url)))
             except Exception:
                 pass
+        if not pages_to_parse:
+            pages_to_parse.append(("Güncel Afiş", "https://www.bim.com.tr/", home_html))
 
-        seen_titles = set()
+        seen_keys_prod = set()
         for date_label, src_url, html in pages_to_parse:
             parts = html.split('<div class="product col-')
             for block in parts[1:]:
@@ -131,14 +133,18 @@ def collect_bim() -> tuple[list[dict], list[dict]]:
                 if not title_m:
                     continue
                 title = clean_html(title_m.group(1))
-                if not title or len(title) < 2 or title in seen_titles:
+                if not title or len(title) < 2:
                     continue
                 sub_m = re.search(r'<h2 class="subTitle">\s*(.*?)\s*</h2>', block, re.S)
                 brand = clean_html(sub_m.group(1)) if sub_m else "BİM"
                 gram_m = re.search(r'<div class="gramajadet">\s*(.*?)\s*</div>', block, re.S)
                 gram_raw = clean_html(gram_m.group(1)).lstrip("•").strip() if gram_m else ""
-                q_m = re.search(r'<div class="text quantify">\s*(\d+),?\s*</div>', block, re.S)
-                k_m = re.search(r'<span class="number">\s*(\d+)\s*</span>', block, re.S)
+
+                # Current price (inside gButton, NOT CountButton strikethrough)
+                gbtn_m = re.search(r'<a class="gButton[^"]*"[^>]*>(.*?)</a>', block, re.S)
+                price_scope = gbtn_m.group(1) if gbtn_m else block
+                q_m = re.search(r'<div class="text quantify">\s*(\d+),?\s*</div>', price_scope, re.S)
+                k_m = re.search(r'<span class="number">\s*(\d+)\s*</span>', price_scope, re.S)
                 if not q_m:
                     continue
                 p_int = int(q_m.group(1))
@@ -146,12 +152,40 @@ def collect_bim() -> tuple[list[dict], list[dict]]:
                 price = float(f"{p_int}.{p_dec[:2].ljust(2, '0')}")
                 if price <= 0:
                     continue
-                img_m = re.search(r'<img[^>]+src="([^"]+)"', block)
+
+                # Optional strikethrough original price
+                old_m = re.search(r'strikethrough">\s*<div class="text quantify">\s*([\d.,]+)\s*</div>', block, re.S)
+                original_price = None
+                if old_m:
+                    try:
+                        val = float(old_m.group(1).replace(".", "").replace(",", "."))
+                        if val > price:
+                            original_price = val
+                    except ValueError:
+                        pass
+
+                disc_m = re.search(r'DiscountButton[^>]*>\s*%\s*(\d+)\s*</div>', block, re.S)
+                discount_pct = int(disc_m.group(1)) if disc_m else (
+                    round(((original_price - price) / original_price) * 100) if original_price else None
+                )
+
+                img_m = re.search(r'<img[^>]+(?:xsrc|src)="([^"]+)"', block)
                 link_m = re.search(r'<a[^>]+href="(/aktuel-urunler/[^"]+)"', block)
 
                 full_title = f"{brand} {title}".strip() if brand and brand.lower() not in title.lower() else title
-                seen_titles.add(title)
                 unit_qty = gram_raw if gram_raw else extract_unit_quantity(full_title)
+                dedup_key = (full_title.lower(), unit_qty.lower(), price)
+                if dedup_key in seen_keys_prod:
+                    continue
+                seen_keys_prod.add(dedup_key)
+
+                if original_price and discount_pct:
+                    promo_type = "standart_indirim"
+                    promo_summary = f"%{discount_pct} indirim • {original_price:.2f} TL yerine kasada {price:.2f} TL"
+                else:
+                    promo_type = "aktuel"
+                    promo_summary = f"Kasada {price:.2f} TL • {unit_qty}"
+
                 campaigns.append({
                     "id": f"bim-{len(campaigns)+1}",
                     "storeId": "bim",
@@ -159,11 +193,11 @@ def collect_bim() -> tuple[list[dict], list[dict]]:
                     "brand": brand or "BİM",
                     "category": guess_category(full_title),
                     "price": price,
-                    "originalPrice": None,
+                    "originalPrice": original_price,
                     "unitQuantity": unit_qty,
                     "unitPriceLabel": compute_unit_label(price, unit_qty),
-                    "promoType": "aktuel",
-                    "promoSummary": f"Kasada {price:.2f} TL • {unit_qty}",
+                    "promoType": promo_type,
+                    "promoSummary": promo_summary,
                     "validFrom": date_label,
                     "validUntil": date_label,
                     "cardCondition": "Koşulsuz",
@@ -502,7 +536,7 @@ def main():
 
     extra_c, extra_f = curated_verified_deals()
 
-    all_campaigns = extra_c + bim_c + eve_c
+    all_campaigns = bim_c + eve_c
     all_flyers = bim_f + extra_f + sok_f + gra_f + wat_f + eve_f
 
     (OUT_DIR / "campaigns.json").write_text(

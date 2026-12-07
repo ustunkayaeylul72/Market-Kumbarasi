@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-07T13:51:23Z",
-  "count": 12,
+  "updatedAt": "2026-12-07T18:10:53Z",
+  "count": 21,
   "items": [
     {
       "id": "bim-flyer-1720",
       "storeId": "bim",
-      "title": "BİM Aktüel — 01 Aralık Salı",
+      "title": "BİM — 01 Aralık Salı",
       "validRange": "01 Aralık Salı",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1720",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
@@ -14,7 +14,7 @@
     {
       "id": "bim-flyer-1721",
       "storeId": "bim",
-      "title": "BİM Aktüel — 02 Aralık Çarşamba",
+      "title": "BİM — 02 Aralık Çarşamba",
       "validRange": "02 Aralık Çarşamba",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1721",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
@@ -23,7 +23,7 @@
     {
       "id": "bim-flyer-1722",
       "storeId": "bim",
-      "title": "BİM Aktüel — 04 Aralık Cuma",
+      "title": "BİM — 04 Aralık Cuma",
       "validRange": "04 Aralık Cuma",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1722",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
@@ -32,9 +32,90 @@
     {
       "id": "bim-flyer-1723",
       "storeId": "bim",
-      "title": "BİM Aktüel — 06 Aralık Pazar",
+      "title": "BİM — 06 Aralık Pazar",
       "validRange": "06 Aralık Pazar",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1723",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1724",
+      "storeId": "bim",
+      "title": "BİM — 08 Aralık Salı",
+      "validRange": "08 Aralık Salı",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1724",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1725",
+      "storeId": "bim",
+      "title": "BİM — 09 Aralık Çarşamba",
+      "validRange": "09 Aralık Çarşamba",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1725",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1726",
+      "storeId": "bim",
+      "title": "BİM — 11 Aralık Cuma",
+      "validRange": "11 Aralık Cuma",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1726",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1727",
+      "storeId": "bim",
+      "title": "BİM — 13 Aralık Pazar",
+      "validRange": "13 Aralık Pazar",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1727",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1731",
+      "storeId": "bim",
+      "title": "BİM — 15 Aralık Salı",
+      "validRange": "15 Aralık Salı",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1731",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1730",
+      "storeId": "bim",
+      "title": "BİM — 01-31 Aralık",
+      "validRange": "01-31 Aralık",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1730",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1735",
+      "storeId": "bim",
+      "title": "BİM — 04-31 Aralık",
+      "validRange": "04-31 Aralık",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1735",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1729",
+      "storeId": "bim",
+      "title": "BİM — 05-11 Aralık",
+      "validRange": "05-11 Aralık",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1729",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş"
+    },
+    {
+      "id": "bim-flyer-1732",
+      "storeId": "bim",
+      "title": "BİM — 16 Aralık Çarşamba",
+      "validRange": "16 Aralık Çarşamba",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1732",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
       "badge": "Resmî Afiş"
     },

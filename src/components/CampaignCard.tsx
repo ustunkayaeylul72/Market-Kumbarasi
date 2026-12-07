@@ -78,7 +78,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({ item, onBought, onWa
               )}
             </div>
             <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800 shadow-2xs">
-              {item.unitPriceLabel}
+              Birim: {item.unitPriceLabel}
             </span>
           </div>
           <p className="mt-1 text-xs font-medium text-emerald-900">{item.promoSummary}</p>
