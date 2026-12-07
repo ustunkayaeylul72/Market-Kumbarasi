@@ -65,6 +65,7 @@ export default function App() {
   const [recipeLoading, setRecipeLoading] = useState(false);
   const [geminiKey, setGeminiKey] = useState(() => storage.getGeminiKey());
   const [recipeError, setRecipeError] = useState('');
+  const [recipeStatus, setRecipeStatus] = useState('');
 
   // Load collected store data
   useEffect(() => {
@@ -216,23 +217,33 @@ export default function App() {
     setActiveTab('takipler');
   };
 
-  const handleGenerateRecipes = async () => {
-    if (!recipeTargetItem.trim()) return;
+  const handleGenerateRecipes = async (overrideItem?: string) => {
+    const target = (overrideItem ?? recipeTargetItem).trim();
+    if (!target) return;
     setRecipeError('');
     setRecipeLoading(true);
     try {
       if (geminiKey.trim()) {
-        const aiRes = await generateGeminiSuggestions(geminiKey.trim(), recipeTargetItem, pantry);
+        const aiRes = await generateGeminiSuggestions(geminiKey.trim(), target, pantry);
         setRecipes(aiRes);
+        setRecipeStatus(`Gemini AI ile "${target}" için ${aiRes.length} öneri üretildi.`);
       } else {
-        setRecipes(generateLocalSuggestions(recipeTargetItem, pantry));
+        const localRes = generateLocalSuggestions(target, pantry);
+        setRecipes(localRes);
+        setRecipeStatus(`Akıllı Yerel Motor ile "${target}" için ${localRes.length} öneri hazırlandı (Canlı AI için Gemini API anahtarı ekleyebilirsiniz).`);
       }
     } catch {
-      setRecipeError('Gemini bağlantısı kurulamadı; yerel akıllı öneriler gösteriliyor.');
-      setRecipes(generateLocalSuggestions(recipeTargetItem, pantry));
+      const localRes = generateLocalSuggestions(target, pantry);
+      setErrorFallback(localRes, target);
     } finally {
       setRecipeLoading(false);
     }
+  };
+
+  const setErrorFallback = (localRes: RecipeSuggestion[], target: string) => {
+    setRecipeError('Gemini API yanıt vermedi (anahtarınızı kontrol edin); yerel akıllı öneriler gösteriliyor.');
+    setRecipes(localRes);
+    setRecipeStatus(`Yerel Motor: "${target}" için ${localRes.length} öneri.`);
   };
 
   useEffect(() => {
@@ -370,8 +381,22 @@ export default function App() {
               </div>
             ) : kesfetMode === 'kampanyalar' ? (
               filteredCampaigns.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                  Aramanızla eşleşen kampanya bulunamadı.
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 space-y-3">
+                  <p>
+                    {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore)
+                      ? `${STORES[selectedStore].name} için ürün bazlı fiyat yerine resmî afiş ve katalog bağlantıları sunulmaktadır.`
+                      : 'Aramanızla eşleşen kampanya bulunamadı.'}
+                  </p>
+                  {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore) && (
+                    <button
+                      type="button"
+                      onClick={() => setKesfetMode('afisler')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <Newspaper className="h-4 w-4" />
+                      Resmî Afiş & Katalogları Gör
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -760,9 +785,30 @@ export default function App() {
                     type="text"
                     value={recipeTargetItem}
                     onChange={(e) => setRecipeTargetItem(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleGenerateRecipes();
+                      }
+                    }}
                     placeholder="Örn: Sütaş Süzme Yoğurt (2 Kutu) veya El Örgü İpliği (630 m)"
                     className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
                   />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {['Süzme Yoğurt (2 Kutu)', 'İçim Süzme Peynir', 'Piliç Sucuk', 'Makarna', 'Örgü İpliği (3 Yumak)'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setRecipeTargetItem(preset);
+                          handleGenerateRecipes(preset);
+                        }}
+                        className="rounded-full bg-white/80 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -818,7 +864,7 @@ export default function App() {
                   <button
                     type="button"
                     disabled={recipeLoading}
-                    onClick={handleGenerateRecipes}
+                    onClick={() => handleGenerateRecipes()}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-amber-700 disabled:opacity-60"
                   >
                     <Sparkles className="h-4 w-4" />
@@ -835,7 +881,8 @@ export default function App() {
                     className="sm:w-56 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs focus:border-amber-500 focus:outline-none"
                   />
                 </div>
-                {recipeError && <p className="text-xs font-medium text-amber-800">{recipeError}</p>}
+                {recipeStatus && <p className="text-xs font-semibold text-emerald-800">{recipeStatus}</p>}
+                {recipeError && <p className="text-xs font-medium text-rose-700">{recipeError}</p>}
               </div>
             </div>
 

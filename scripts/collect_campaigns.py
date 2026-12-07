@@ -349,6 +349,89 @@ def collect_sok_flyers() -> list[dict]:
     return flyers
 
 
+def collect_migros() -> list[dict]:
+    campaigns = []
+    seen_ids = set()
+    queries = [
+        "https://www.migros.com.tr/rest/products/search?q=indirim",
+        "https://www.migros.com.tr/rest/products/search?q=1+alana+1+bedava",
+    ]
+    migros_headers = {**HEADERS, "Accept": "application/json"}
+    for url in queries:
+        try:
+            req = urllib.request.Request(url, headers=migros_headers)
+            with urllib.request.urlopen(req, context=CTX, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            items = data.get("data", {}).get("storeProductInfos", [])
+            for p in items:
+                pid = str(p.get("id", ""))
+                if not pid or pid in seen_ids:
+                    continue
+                seen_ids.add(pid)
+                title = (p.get("name") or "").strip()
+                if not title:
+                    continue
+                reg_k = p.get("regularPrice") or 0
+                shown_k = p.get("shownPrice") or 0
+                if shown_k <= 0:
+                    continue
+                price = round(shown_k / 100.0, 2)
+                orig = round(reg_k / 100.0, 2) if reg_k > shown_k else None
+
+                tags = [t.get("tag", "").strip() for t in (p.get("crmDiscountTags") or []) if t.get("tag")]
+                if not orig and not tags:
+                    continue
+
+                brand = (p.get("brand") or {}).get("name") or "Migros"
+                unit_qty = extract_unit_quantity(title)
+                imgs = p.get("images") or []
+                img_url = ""
+                if imgs:
+                    urls = imgs[0].get("urls") or {}
+                    img_url = urls.get("PRODUCT_DETAIL") or urls.get("PRODUCT_LIST") or ""
+                pretty = p.get("prettyName") or ""
+                src_url = f"https://www.migros.com.tr/{pretty}" if pretty else "https://www.migros.com.tr/kampanyalar"
+
+                tag_text = " • ".join(tags)
+                is_1p1 = any("1 alana 1" in t.lower() or "1+1" in t.lower() for t in tags)
+                if is_1p1:
+                    promo_type = "1_alana_1_bedava"
+                    promo_summary = f"1 Alana 1 Bedava • Kasada {price:.2f} TL, 2 adet, adet başına {(price/2):.2f} TL"
+                elif orig:
+                    pct = round(((orig - price) / orig) * 100)
+                    promo_type = "standart_indirim"
+                    promo_summary = f"%{pct} indirim • {orig:.2f} TL yerine kasada {price:.2f} TL" + (f" ({tag_text})" if tag_text else "")
+                else:
+                    promo_type = "standart_indirim"
+                    promo_summary = f"{tag_text} • Normalde {price:.2f} TL"
+
+                campaigns.append({
+                    "id": f"migros-{pid}",
+                    "storeId": "migros",
+                    "title": title,
+                    "brand": brand,
+                    "category": guess_category(title),
+                    "price": price,
+                    "originalPrice": orig,
+                    "unitQuantity": unit_qty,
+                    "unitPriceLabel": compute_unit_label(price, unit_qty),
+                    "promoType": promo_type,
+                    "promoSummary": promo_summary,
+                    "validFrom": "Güncel Dönem",
+                    "validUntil": "Migros Sanal Market",
+                    "cardCondition": tag_text if tag_text else "Money Kart / Sanal Market",
+                    "regionConstraint": "Migros & Sanal Market",
+                    "imageUrl": img_url,
+                    "sourceUrl": src_url,
+                    "verifiedAt": NOW_ISO,
+                })
+                if len(campaigns) >= 45:
+                    break
+        except Exception as e:
+            print(f"[WARN] Migros collector error ({url}): {e}")
+    return campaigns
+
+
 def curated_verified_deals() -> tuple[list[dict], list[dict]]:
     """
     Migros, A101, ŞOK, Gratis ve Watsons için doğrulanabilir kampanya formatlarını
@@ -529,6 +612,9 @@ def main():
     eve_c, eve_f = collect_eve()
     print(f"  EVE: {len(eve_c)} ürün, {len(eve_f)} afiş")
 
+    migros_c = collect_migros()
+    print(f"  Migros: {len(migros_c)} ürün")
+
     wat_f = collect_watsons_flyers()
     gra_f = collect_gratis_flyers()
     sok_f = collect_sok_flyers()
@@ -536,7 +622,7 @@ def main():
 
     extra_c, extra_f = curated_verified_deals()
 
-    all_campaigns = bim_c + eve_c
+    all_campaigns = migros_c + bim_c + eve_c
     all_flyers = bim_f + extra_f + sok_f + gra_f + wat_f + eve_f
 
     (OUT_DIR / "campaigns.json").write_text(
