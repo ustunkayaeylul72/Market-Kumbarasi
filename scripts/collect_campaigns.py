@@ -40,22 +40,85 @@ def clean_html(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _has_word(text: str, words: list[str]) -> bool:
+    for w in words:
+        if re.search(rf"(?<!\w){re.escape(w)}", text):
+            return True
+    return False
+
+
+def _has_exact_word(text: str, words: list[str]) -> bool:
+    for w in words:
+        if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text):
+            return True
+    return False
+
+
 def guess_category(title: str, default: str = "Temel Gıda") -> str:
     t = title.lower()
-    if any(k in t for k in ["süt", "peynir", "yoğurt", "tereyağ", "labne", "ayran", "kaşar", "yumurta", "zeytin"]):
-        return "Süt & Kahvaltılık"
-    if any(k in t for k in ["sucuk", "tavuk", "piliç", "et ", "köfte", "kavurma", "salam", "sosis", "ton balığı"]):
-        return "Et & Şarküteri"
-    if any(k in t for k in ["çay", "kahve", "su ", "meyve suyu", "gazoz", "kola", "limonata", "kefir"]):
-        return "İçecek"
-    if any(k in t for k in ["çikolata", "bisküvi", "gofret", "cips", "kuruyemiş", "kek", "dondurma"]):
-        return "Atıştırmalık"
-    if any(k in t for k in ["peçete", "tuvalet kağıdı", "havlu", "deterjan", "yumuşatıcı", "bulaşık", "çamaşır", "sabun"]):
+
+    # 1. Temizlik & Kağıt
+    if _has_word(t, [
+        "peçete", "tuvalet kağ", "tuvalet kag", "kağıt havlu", "kagit havlu",
+        "ıslak havlu", "yüzey temiz", "temizlik havlu", "deterjan", "yumuşatıcı",
+        "bulaşık", "çamaşır", "çöp torbası", "bulaşık tableti", "tablet", "sabun",
+        "çamaşır suyu", "kireç", "oda kokusu", "sünger", "bez",
+    ]):
         return "Temizlik & Kağıt"
-    if any(k in t for k in ["şampuan", "krem", "serum", "maskara", "ruj", "deodorant", "parfüm", "diş", "duş jeli", "losyon", "güneş", "yüz", "saç", "makyaj"]):
+
+    # 2. Kişisel Bakım
+    if _has_word(t, [
+        "şampuan", "saç kremi", "saç boyası", "krem", "serum", "maskara", "ruj",
+        "rimel", "fondöten", "allık", "eyeliner", "far ", "oje", "aseton",
+        "deodorant", "parfüm", "diş macunu", "diş fırçası", "duş jeli",
+        "losyon", "güneş krem", "yüz temiz", "makyaj", "ped", "tıraş", "jilet",
+        "kolonya", "nemlendirici", "lip balm", "dudak", "kaş", "kirpik",
+    ]):
         return "Kişisel Bakım"
-    if any(k in t for k in ["yün", "iplik", "tava", "tencere", "bardak", "tabak", "havlu", "battaniye", "terlik", "çorap", "kablo", "kulaklık"]):
+
+    # 3. Ev & Yaşam
+    if _has_word(t, [
+        "yün", "iplik", "örgü", "tava", "tencere", "bardak", "tabak", "kase",
+        "battaniye", "yastık", "nevresim", "çarşaf", "terlik", "çorap", "bere",
+        "atkı", "eldiven", "kazak", "pijama", "kablo", "kulaklık", "ampul",
+        "lamba", "fener", "oyuncak", "kutu", "sepet", "askı", "termos", "matara",
+        "blender", "tost makinesi", "ütü", "süpürge", "çanta", "cüzdan", "valiz",
+        "kalem", "defter", "boya kalemi", "ev terliği", "halı", "kilim", "paspas",
+    ]):
         return "Ev & Yaşam"
+
+    # 4. Süt & Kahvaltılık
+    if _has_word(t, [
+        "süt", "peynir", "yoğurt", "tereyağ", "labne", "ayran", "kaşar",
+        "yumurta", "zeytin", "kaymak", "kefir", "margarin", "reçel", "bal",
+        "tahin", "pekmez", "fındık ezmesi", "kahvaltılık", "helva",
+    ]):
+        return "Süt & Kahvaltılık"
+
+    # 5. Et & Şarküteri
+    if _has_word(t, [
+        "sucuk", "tavuk", "piliç", "köfte", "kavurma", "salam",
+        "sosis", "pastırma", "ton balığı", "karides", "somon", "kıyma",
+        "kuşbaşı", "biftek", "antrikot", "bonfile", "pirzola", "balık", "kokoreç",
+    ]) or _has_exact_word(t, ["et", "dana", "kuzu", "hindi"]):
+        return "Et & Şarküteri"
+
+    # 6. İçecek
+    if _has_word(t, [
+        "çay", "kahve", "maden suyu", "meyve suyu", "gazoz", "kola",
+        "limonata", "enerji içeceği", "soğuk çay", "ice tea", "soda",
+        "ihlamur", "bitki çayı", "salep", "boza", "şalgam",
+    ]) or _has_exact_word(t, ["su", "suyu"]):
+        return "İçecek"
+
+    # 7. Atıştırmalık
+    if _has_word(t, [
+        "çikolata", "bisküvi", "gofret", "cips", "kuruyemiş", "kek",
+        "dondurma", "kraker", "bar", "şekerleme", "sakız", "fındık",
+        "fıstık", "badem", "ceviz", "çekirdek", "lokum", "pasta",
+    ]):
+        return "Atıştırmalık"
+
     return default
 
 
