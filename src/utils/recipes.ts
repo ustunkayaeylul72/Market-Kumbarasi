@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import { RecipeSuggestion } from '../types';
 import { normalizeTr } from './matcher';
 
@@ -308,24 +309,15 @@ export async function generateGeminiSuggestions(
   pantryItems: string[],
 ): Promise<RecipeSuggestion[]> {
   const prompt = buildAiPrompt(purchasedItem, pantryItems);
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' },
-      }),
+  const ai = new GoogleGenAI({ apiKey });
+  const response = await ai.models.generateContent({
+    model: 'gemini-3.5-flash-lite',
+    contents: prompt,
+    config: {
+      responseMimeType: 'application/json',
     },
-  );
-
-  if (!res.ok) {
-    throw new Error(`Gemini API hatası: ${res.status}`);
-  }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  });
+  const text = response.text;
   if (!text) throw new Error('Boş yanıt');
   return parseAiJson(text);
 }

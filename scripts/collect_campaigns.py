@@ -372,7 +372,7 @@ def extract_products_with_gemini_vision(
     source_url: str,
     api_key: str,
 ) -> list[dict]:
-    if not api_key or not api_key.startswith("AIza") or not image_url:
+    if not api_key or not image_url:
         return []
     try:
         req_img = urllib.request.Request(image_url, headers=HEADERS)
@@ -396,11 +396,11 @@ def extract_products_with_gemini_vision(
             }],
             "generationConfig": {"responseMimeType": "application/json"},
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
         with urllib.request.urlopen(req, context=CTX, timeout=30) as resp:
@@ -834,7 +834,7 @@ def main():
 
     wat_c: list[dict] = []
     gra_c: list[dict] = []
-    if gemini_key.startswith("AIza"):
+    if gemini_key:
         print("  Gemini Vision ile Watsons & Gratis katalog görselleri okunuyor...")
         for img_u in wat_imgs[:3]:
             wat_c.extend(extract_products_with_gemini_vision(
