@@ -1,0 +1,16 @@
+{
+  "name": "market-kumbarasi-push-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Market Kumbarası Web Push abonelik, hedef fiyat kontrolü ve bildirim gönderim servisi.",
+  "scripts": {
+    "start": "node index.mjs",
+    "check": "node check-alerts.mjs",
+    "test": "node --test test/*.test.mjs",
+    "vapid": "node -e \"import('web-push').then(w => console.log(JSON.stringify(w.default.generateVAPIDKeys(), null, 2)))\""
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

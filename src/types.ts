@@ -7,6 +7,8 @@ export type PromoType =
   | 'ikincisi_indirimli'
   | 'aktuel';
 
+export type DateStatus = 'active' | 'upcoming' | 'expired' | 'unknown';
+
 export interface StoreInfo {
   id: StoreId;
   name: string;
@@ -16,6 +18,15 @@ export interface StoreInfo {
   textColor: string;
   officialUrl: string;
   category: 'market' | 'kisisel_bakim';
+}
+
+export interface StoreStatusInfo {
+  storeId: StoreId;
+  productCount: number;
+  flyerCount: number;
+  status: 'ok' | 'catalog_only' | 'error';
+  lastUpdatedAt: string;
+  message: string;
 }
 
 export interface CampaignItem {
@@ -28,10 +39,15 @@ export interface CampaignItem {
   originalPrice: number | null;
   unitQuantity: string;
   unitPriceLabel: string;
+  unitPriceValue?: number | null;
+  unitType?: 'kg' | 'L' | 'adet' | null;
+  packCount?: number;
   promoType: PromoType;
   promoSummary: string;
-  validFrom: string;
-  validUntil: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  dateStatus?: DateStatus;
+  salesChannel?: string;
   cardCondition: string;
   regionConstraint: string;
   imageUrl: string;
@@ -47,6 +63,7 @@ export interface FlyerItem {
   sourceUrl: string;
   coverImage: string;
   badge: string;
+  kind?: 'poster' | 'catalog' | 'campaign_page';
 }
 
 export interface ShoppingListItem {
@@ -60,6 +77,8 @@ export interface PriceAlert {
   id: string;
   keyword: string;
   targetPrice: number;
+  brand?: string;
+  packSize?: string;
   category?: string;
   active: boolean;
   createdAt: string;
@@ -70,8 +89,8 @@ export interface PurchaseRecord {
   title: string;
   storeId: StoreId;
   paidAmount: number;
-  normalAmount: number;
-  savings: number;
+  normalAmount: number | null;
+  savings: number | null;
   quantityNote: string;
   purchasedAt: string;
 }

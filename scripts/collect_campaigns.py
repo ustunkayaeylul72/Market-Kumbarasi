@@ -125,31 +125,97 @@ def guess_category(title: str, default: str = "Temel Gıda") -> str:
 
 
 def extract_unit_quantity(title: str) -> str:
+    m_multi = re.search(r"(\d+\s*[xX×]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|l|lt|adet|rulo|m|mt|li|lı|lu|lü)\b)", title, re.I)
+    if m_multi:
+        return m_multi.group(1).strip()
     m = re.search(r"(\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|l|lt|adet|rulo|yaprak|m|mt|li|lı|lu|lü)\b)", title, re.I)
     return m.group(1).strip() if m else "1 Adet"
 
 
-def compute_unit_label(price: float, unit_qty: str) -> str:
-    m = re.match(r"(\d+(?:[.,]\d+)?)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", unit_qty)
-    if not m:
-        return f"{price:.2f} TL / adet"
-    val = float(m.group(1).replace(",", "."))
-    unit = m.group(2).lower()
+def compute_unit_details(price: float, unit_qty: str, promo_type: str = "aktuel") -> tuple[str, float | None, str | None, int]:
+    if promo_type == "1_alana_1_bedava":
+        per = round(price / 2.0, 2)
+        return f"{per:.2f} TL / adet", per, "adet", 2
+
+    q_norm = unit_qty.lower().replace(",", ".")
+    m_multi = re.match(r"(\d+)\s*[xX×]\s*(\d+(?:\.\d+)?)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", q_norm)
+    if m_multi:
+        count = int(m_multi.group(1))
+        single_val = float(m_multi.group(2))
+        unit = m_multi.group(3).lower()
+        val = count * single_val
+        pack_count = count
+    else:
+        m = re.match(r"(\d+(?:\.\d+)?)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", q_norm)
+        if not m:
+            return "Birim doğrulanamadı", None, None, 1
+        val = float(m.group(1))
+        unit = m.group(2).lower()
+        pack_count = 1
+
     if val <= 0:
-        return f"{price:.2f} TL / adet"
+        return "Birim doğrulanamadı", None, None, pack_count
     if unit in ("g", "gr"):
-        kg_price = price / (val / 1000.0)
-        return f"{kg_price:.2f} TL / kg"
+        u_val = round(price / (val / 1000.0), 2)
+        return f"{u_val:.2f} TL / kg", u_val, "kg", pack_count
     if unit == "kg":
-        return f"{(price / val):.2f} TL / kg"
+        u_val = round(price / val, 2)
+        return f"{u_val:.2f} TL / kg", u_val, "kg", pack_count
     if unit == "ml":
-        lt_price = price / (val / 1000.0)
-        return f"{lt_price:.2f} TL / L"
+        u_val = round(price / (val / 1000.0), 2)
+        return f"{u_val:.2f} TL / L", u_val, "L", pack_count
     if unit in ("l", "lt"):
-        return f"{(price / val):.2f} TL / L"
+        u_val = round(price / val, 2)
+        return f"{u_val:.2f} TL / L", u_val, "L", pack_count
     if unit in ("adet", "rulo", "li", "lı", "lu", "lü"):
-        return f"{(price / val):.2f} TL / adet"
-    return f"{price:.2f} TL / {unit}"
+        u_val = round(price / val, 2)
+        return f"{u_val:.2f} TL / adet", u_val, "adet", int(val) if pack_count == 1 else pack_count
+    return "Birim doğrulanamadı", None, None, pack_count
+
+
+def compute_unit_label(price: float, unit_qty: str) -> str:
+    return compute_unit_details(price, unit_qty)[0]
+
+
+TR_MONTHS = {
+    "ocak": 1, "şubat": 2, "mart": 3, "nisan": 4, "mayıs": 5, "haziran": 6,
+    "temmuz": 7, "ağustos": 8, "eylül": 9, "ekim": 10, "kasım": 11, "aralık": 12,
+}
+
+
+def infer_date_status(date_label: str | None) -> str:
+    if not date_label:
+        return "unknown"
+    now = datetime.now(timezone.utc).date()
+    low = date_label.lower()
+    m_range = re.search(r"(\d{1,2})\s*-\s*(\d{1,2})\s+([a-zçğıöşü]+)", low)
+    if m_range:
+        d1, d2, mon_name = int(m_range.group(1)), int(m_range.group(2)), m_range.group(3)
+        mon = TR_MONTHS.get(mon_name)
+        if mon:
+            try:
+                start_d = now.replace(month=mon, day=d1)
+                end_d = now.replace(month=mon, day=d2)
+                if now < start_d:
+                    return "upcoming"
+                if now > end_d:
+                    return "expired"
+                return "active"
+            except ValueError:
+                return "active"
+    m_single = re.search(r"(\d{1,2})\s+([a-zçğıöşü]+)", low)
+    if m_single:
+        d1, mon_name = int(m_single.group(1)), m_single.group(2)
+        mon = TR_MONTHS.get(mon_name)
+        if mon:
+            try:
+                target_d = now.replace(month=mon, day=d1)
+                if target_d > now:
+                    return "upcoming"
+                return "active"
+            except ValueError:
+                return "active"
+    return "unknown"
 
 
 def collect_bim() -> tuple[list[dict], list[dict]]:
@@ -948,13 +1014,49 @@ def main():
     if not gra_c:
         gra_c = [x for x in existing_campaigns if x.get("storeId") == "gratis"]
 
-    _, extra_f = curated_verified_deals()
-
     all_campaigns = migros_c + bim_c + eve_c + wat_c + gra_c
+    # Tüm kampanyalarda çoklu paket birim fiyatı, tarih durumu ve satış kanalı alanlarını normalize et
+    for item in all_campaigns:
+        u_lbl, u_val, u_type, p_cnt = compute_unit_details(
+            float(item.get("price") or 0),
+            str(item.get("unitQuantity") or ""),
+            str(item.get("promoType") or "aktuel"),
+        )
+        item["unitPriceLabel"] = u_lbl
+        item["unitPriceValue"] = u_val
+        item["unitType"] = u_type
+        item["packCount"] = p_cnt
+        # Satış kanalı metinlerini tarih alanından ayır
+        vu = item.get("validUntil")
+        if vu in ("Migros Sanal Market", "eveshop.com.tr", "gratis.com"):
+            item["salesChannel"] = vu
+            item["validFrom"] = None
+            item["validUntil"] = None
+            item["dateStatus"] = "unknown"
+        else:
+            item["dateStatus"] = infer_date_status(vu or item.get("validFrom"))
+            item.setdefault("salesChannel", item.get("regionConstraint") or "")
+
+    _, extra_f = curated_verified_deals()
     all_flyers = bim_f + extra_f + sok_f + gra_f + wat_f + eve_f
+    for fl in all_flyers:
+        if "kind" not in fl:
+            fl["kind"] = "catalog" if "katalog" in fl.get("title", "").lower() else (
+                "poster" if fl.get("storeId") == "bim" else "campaign_page"
+            )
+
+    store_status = [
+        {"storeId": "bim", "productCount": len(bim_c), "flyerCount": len(bim_f), "status": "ok" if bim_c else "error", "lastUpdatedAt": NOW_ISO, "message": f"{len(bim_c)} doğrulanmış ürün" if bim_c else "BİM kaynağına erişilemedi"},
+        {"storeId": "migros", "productCount": len(migros_c), "flyerCount": 1, "status": "ok" if migros_c else "error", "lastUpdatedAt": NOW_ISO, "message": f"{len(migros_c)} indirimli ürün" if migros_c else "Migros kaynağına erişilemedi"},
+        {"storeId": "gratis", "productCount": len(gra_c), "flyerCount": len(gra_f), "status": "ok" if gra_c else "catalog_only", "lastUpdatedAt": NOW_ISO, "message": f"{len(gra_c)} ürün" if gra_c else "Yalnızca kampanya sayfası"},
+        {"storeId": "eve", "productCount": len(eve_c), "flyerCount": len(eve_f), "status": "ok" if eve_c else "catalog_only", "lastUpdatedAt": NOW_ISO, "message": f"{len(eve_c)} ürün" if eve_c else "Yalnızca kampanya sayfası"},
+        {"storeId": "watsons", "productCount": len(wat_c), "flyerCount": len(wat_f), "status": "ok" if wat_c else "catalog_only", "lastUpdatedAt": NOW_ISO, "message": f"{len(wat_c)} katalog ürünü" if wat_c else "Yalnızca dijital katalog"},
+        {"storeId": "a101", "productCount": 0, "flyerCount": 1, "status": "catalog_only", "lastUpdatedAt": NOW_ISO, "message": "Bot koruması nedeniyle yalnızca resmî afiş sayfası"},
+        {"storeId": "sok", "productCount": 0, "flyerCount": len(sok_f), "status": "catalog_only", "lastUpdatedAt": NOW_ISO, "message": "Ürün API'si kapalı; resmî kampanya sayfaları"},
+    ]
 
     (OUT_DIR / "campaigns.json").write_text(
-        json.dumps({"updatedAt": NOW_ISO, "count": len(all_campaigns), "items": all_campaigns}, ensure_ascii=False, indent=2),
+        json.dumps({"updatedAt": NOW_ISO, "count": len(all_campaigns), "storeStatus": store_status, "items": all_campaigns}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     (OUT_DIR / "flyers.json").write_text(
