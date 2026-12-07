@@ -71,6 +71,10 @@ export const storage = {
   getPantry: () => readJson<string[]>(KEYS.pantry, DEFAULT_PANTRY),
   savePantry: (items: string[]) => writeJson(KEYS.pantry, items),
 
-  getGeminiKey: () => localStorage.getItem(KEYS.geminiKey) ?? '',
+  getGeminiKey: () => {
+    const saved = localStorage.getItem(KEYS.geminiKey);
+    if (saved && saved.trim()) return saved.trim();
+    return (import.meta.env.GEMINI_API_KEY as string | undefined)?.trim() ?? '';
+  },
   saveGeminiKey: (key: string) => localStorage.setItem(KEYS.geminiKey, key.trim()),
 };

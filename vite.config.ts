@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: './',
+  envPrefix: ['VITE_', 'GEMINI_'],
   build: {
     outDir: 'dist',
     sourcemap: false,

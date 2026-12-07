@@ -9,6 +9,7 @@ import json
 import os
 import re
 import ssl
+import time
 import urllib.request
 from datetime import datetime, timezone
 from html import unescape
@@ -285,57 +286,67 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
         "coverImage": "",
         "badge": "Resmî Katalog",
     }]
-    try:
-        raw = fetch_text("https://www.eveshop.com.tr/products.json?limit=250")
-        data = json.loads(raw)
-        for p in data.get("products", []):
-            variants = p.get("variants") or []
-            if not variants:
-                continue
-            v = variants[0]
-            try:
-                price = float(v.get("price") or 0)
-            except ValueError:
-                continue
-            if price <= 0:
-                continue
-            comp_raw = v.get("compare_at_price")
-            orig = float(comp_raw) if comp_raw else None
-            if not orig or orig <= price:
-                continue
-            title = p.get("title", "").strip()
-            if not title:
-                continue
-            unit_qty = extract_unit_quantity(title)
-            imgs = p.get("images") or []
-            img_url = imgs[0].get("src", "") if imgs else ""
-            handle = p.get("handle", "")
-            discount_pct = round(((orig - price) / orig) * 100)
-            promo_summary = f"%{discount_pct} indirim • Normalde {orig:.2f} TL, kasada {price:.2f} TL"
-            campaigns.append({
-                "id": f"eve-{p.get('id')}",
-                "storeId": "eve",
-                "title": title,
-                "brand": p.get("vendor") or "EVE",
-                "category": guess_category(title, default="Kişisel Bakım"),
-                "price": price,
-                "originalPrice": orig,
-                "unitQuantity": unit_qty,
-                "unitPriceLabel": compute_unit_label(price, unit_qty),
-                "promoType": "standart_indirim",
-                "promoSummary": promo_summary,
-                "validFrom": "Güncel",
-                "validUntil": "Stoklarla sınırlı",
-                "cardCondition": "Koşulsuz",
-                "regionConstraint": "EVE mağazaları & eveshop.com.tr",
-                "imageUrl": img_url,
-                "sourceUrl": f"https://www.eveshop.com.tr/products/{handle}" if handle else "https://www.eveshop.com.tr/kampanyalar",
-                "verifiedAt": NOW_ISO,
-            })
-            if len(campaigns) >= 40:
-                break
-    except Exception as e:
-        print(f"[WARN] EVE collector error: {e}")
+    seen_eve = set()
+    for col in ["makyaj", "cilt-bakimi"]:
+        try:
+            raw = fetch_text(f"https://www.eveshop.com.tr/collections/{col}/products.json?limit=25")
+            data = json.loads(raw)
+            for p in data.get("products", []):
+                pid = str(p.get("id", ""))
+                if not pid or pid in seen_eve:
+                    continue
+                seen_eve.add(pid)
+                variants = p.get("variants") or []
+                if not variants:
+                    continue
+                v = variants[0]
+                try:
+                    price = float(v.get("price") or 0)
+                except ValueError:
+                    continue
+                if price <= 0 or price > 2500:
+                    continue
+                comp_raw = v.get("compare_at_price")
+                orig = float(comp_raw) if comp_raw else None
+                if orig and orig <= price:
+                    orig = None
+                title = p.get("title", "").strip()
+                if not title:
+                    continue
+                unit_qty = extract_unit_quantity(title)
+                imgs = p.get("images") or []
+                img_url = imgs[0].get("src", "") if imgs else ""
+                handle = p.get("handle", "")
+                if orig:
+                    discount_pct = round(((orig - price) / orig) * 100)
+                    promo_type = "standart_indirim"
+                    promo_summary = f"%{discount_pct} indirim • Normalde {orig:.2f} TL, kasada {price:.2f} TL"
+                else:
+                    promo_type = "aktuel"
+                    promo_summary = f"Kasada {price:.2f} TL • {unit_qty}"
+                campaigns.append({
+                    "id": f"eve-{pid}",
+                    "storeId": "eve",
+                    "title": title,
+                    "brand": p.get("vendor") or "EVE",
+                    "category": guess_category(title, default="Kişisel Bakım"),
+                    "price": price,
+                    "originalPrice": orig,
+                    "unitQuantity": unit_qty,
+                    "unitPriceLabel": compute_unit_label(price, unit_qty),
+                    "promoType": promo_type,
+                    "promoSummary": promo_summary,
+                    "validFrom": "Güncel",
+                    "validUntil": "eveshop.com.tr",
+                    "cardCondition": "Koşulsuz",
+                    "regionConstraint": "EVE mağazaları & eveshop.com.tr",
+                    "imageUrl": img_url,
+                    "sourceUrl": f"https://www.eveshop.com.tr/products/{handle}" if handle else "https://www.eveshop.com.tr/kampanyalar",
+                    "verifiedAt": NOW_ISO,
+                })
+            time.sleep(1.5)
+        except Exception as e:
+            print(f"[WARN] EVE collector error ({col}): {e}")
     return campaigns, flyers
 
 
