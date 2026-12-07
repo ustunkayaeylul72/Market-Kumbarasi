@@ -379,11 +379,11 @@ export default function App() {
               filteredCampaigns.length === 0 ? (
                 <div className="rounded-2xl border border-violet-100 bg-white p-8 text-center text-sm text-slate-500 space-y-3">
                   <p>
-                    {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore)
+                    {selectedStore !== 'all' && ['a101', 'sok'].includes(selectedStore)
                       ? `${STORES[selectedStore].name} için ürün bazlı fiyat yerine resmî afiş ve katalog bağlantıları sunulmaktadır.`
                       : 'Aramanızla eşleşen kampanya bulunamadı.'}
                   </p>
-                  {selectedStore !== 'all' && ['a101', 'sok', 'gratis', 'watsons'].includes(selectedStore) && (
+                  {selectedStore !== 'all' && ['a101', 'sok'].includes(selectedStore) && (
                     <button
                       type="button"
                       onClick={() => setKesfetMode('afisler')}

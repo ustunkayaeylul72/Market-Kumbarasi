@@ -288,9 +288,25 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
         "badge": "Resmî Katalog",
     }]
     seen_eve = set()
-    for col in ["makyaj", "cilt-bakimi"]:
+    # Dinamik olarak aktif indirim koleksiyonunu bul (7-10-aralik-indirimi vb.)
+    eve_cols = ["7-10-aralik-indirimi", "200-tl-alti-urunler"]
+    try:
+        cols_raw = fetch_text("https://www.eveshop.com.tr/collections.json?limit=30")
+        cols_data = json.loads(cols_raw).get("collections", [])
+        dynamic_cols = [
+            c["handle"]
+            for c in cols_data
+            if any(k in c.get("handle", "") for k in ["aralik-indirimi", "indirim", "kampanya"])
+        ]
+        if dynamic_cols:
+            eve_cols = dynamic_cols[:2]
+        time.sleep(2.5)
+    except Exception:
+        pass
+
+    for col in eve_cols:
         try:
-            raw = fetch_text(f"https://www.eveshop.com.tr/collections/{col}/products.json?limit=25")
+            raw = fetch_text(f"https://www.eveshop.com.tr/collections/{col}/products.json?limit=30")
             data = json.loads(raw)
             for p in data.get("products", []):
                 pid = str(p.get("id", ""))
@@ -337,15 +353,15 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
                     "unitPriceLabel": compute_unit_label(price, unit_qty),
                     "promoType": promo_type,
                     "promoSummary": promo_summary,
-                    "validFrom": "Güncel",
-                    "validUntil": "eveshop.com.tr",
+                    "validFrom": "Güncel İndirim",
+                    "validUntil": col.replace("-", " ").title(),
                     "cardCondition": "Koşulsuz",
                     "regionConstraint": "EVE mağazaları & eveshop.com.tr",
                     "imageUrl": img_url,
                     "sourceUrl": f"https://www.eveshop.com.tr/products/{handle}" if handle else "https://www.eveshop.com.tr/kampanyalar",
                     "verifiedAt": NOW_ISO,
                 })
-            time.sleep(1.5)
+            time.sleep(2.5)
         except Exception as e:
             print(f"[WARN] EVE collector error ({col}): {e}")
     return campaigns, flyers
@@ -470,6 +486,86 @@ def collect_watsons_flyers() -> tuple[list[dict], list[str]]:
     except Exception as e:
         print(f"[WARN] Watsons flyer error: {e}")
     return flyers, page_imgs
+
+
+def collect_gratis_products() -> list[dict]:
+    campaigns = []
+    seen_ids = set()
+    cat_urls = [
+        "https://www.gratis.com/cilt-bakim-c-502",
+        "https://www.gratis.com/makyaj-c-501",
+    ]
+    for url in cat_urls:
+        try:
+            html = fetch_text(url, timeout=20)
+            # Gratis embeds escaped JSON inside Next.js RSC scripts
+            unescaped = html.replace('\\"', '"').replace('\\\\u0026', '&').replace('\\u0026', '&')
+            # Match product objects containing prices & attributes
+            for m in re.finditer(
+                r'"id":"(\d+)"[^}]*?"prices":\{([^}]+)\}[^}]*?"attributes":\{"brand":"([^"]*)","displayName":"([^"]+)"',
+                unescaped,
+            ):
+                pid, prices_raw, brand, title = m.groups()
+                if pid in seen_ids:
+                    continue
+                seen_ids.add(pid)
+
+                def _num(key: str) -> float | None:
+                    km = re.search(rf'"{key}":(\d+)', prices_raw)
+                    return round(int(km.group(1)) / 100.0, 2) if km else None
+
+                normal_p = _num("normalPrice")
+                disc_p = _num("discountedPrice")
+                promo_p = _num("promotionPrice")
+                if not normal_p or normal_p <= 0:
+                    continue
+
+                candidates = [p for p in (promo_p, disc_p) if p and 0 < p < normal_p]
+                price = min(candidates) if candidates else (disc_p or normal_p)
+                orig = normal_p if price < normal_p else None
+
+                # Find shareLink nearby
+                tail = unescaped[m.end():m.end() + 3000]
+                link_m = re.search(r'"shareLink":"(https://www\.gratis\.com/[^"]+)"', tail)
+                src_url = link_m.group(1) if link_m else url
+
+                # Find card condition
+                cond_m = re.search(r'"discountedText":"([^"]+)"', prices_raw)
+                lbl_m = re.search(r'"promotionLabel":"([^"]+)"', prices_raw)
+                cond = (cond_m.group(1) if cond_m else "") or (lbl_m.group(1) if lbl_m else "Koşulsuz")
+
+                unit_qty = extract_unit_quantity(title)
+                if orig:
+                    pct = round(((orig - price) / orig) * 100)
+                    promo_type = "standart_indirim"
+                    promo_summary = f"%{pct} indirim • {orig:.2f} TL yerine {price:.2f} TL"
+                else:
+                    promo_type = "aktuel"
+                    promo_summary = f"Kasada {price:.2f} TL • {unit_qty}"
+
+                campaigns.append({
+                    "id": f"gratis-{pid}",
+                    "storeId": "gratis",
+                    "title": title,
+                    "brand": brand or "Gratis",
+                    "category": guess_category(title, default="Kişisel Bakım"),
+                    "price": price,
+                    "originalPrice": orig,
+                    "unitQuantity": unit_qty,
+                    "unitPriceLabel": compute_unit_label(price, unit_qty),
+                    "promoType": promo_type,
+                    "promoSummary": promo_summary,
+                    "validFrom": "Güncel",
+                    "validUntil": "gratis.com",
+                    "cardCondition": cond,
+                    "regionConstraint": "Gratis mağazaları & gratis.com",
+                    "imageUrl": "",
+                    "sourceUrl": src_url,
+                    "verifiedAt": NOW_ISO,
+                })
+        except Exception as e:
+            print(f"[WARN] Gratis product collector error ({url}): {e}")
+    return campaigns
 
 
 def collect_gratis_flyers() -> tuple[list[dict], list[str]]:
@@ -829,24 +925,27 @@ def main():
 
     wat_f, wat_imgs = collect_watsons_flyers()
     gra_f, gra_imgs = collect_gratis_flyers()
+    gra_prod_c = collect_gratis_products()
     sok_f = collect_sok_flyers()
-    print(f"  Watsons/Gratis/ŞOK afişler: {len(wat_f) + len(gra_f) + len(sok_f)}")
+    print(f"  Gratis SSR ürün: {len(gra_prod_c)}, Watsons/Gratis/ŞOK afişler: {len(wat_f) + len(gra_f) + len(sok_f)}")
 
     wat_c: list[dict] = []
-    gra_c: list[dict] = []
+    gra_c: list[dict] = gra_prod_c
     if gemini_key:
         print("  Gemini Vision ile Watsons & Gratis katalog görselleri okunuyor...")
         for img_u in wat_imgs[:3]:
             wat_c.extend(extract_products_with_gemini_vision(
                 img_u, "watsons", "Watsons", "Aylık Katalog", "https://katalog.watsons.com.tr/", gemini_key
             ))
-        for img_u in gra_imgs[:3]:
-            gra_c.extend(extract_products_with_gemini_vision(
-                img_u, "gratis", "Gratis", "Dönemsel Katalog", "https://www.gratis.com/kampanyalar", gemini_key
-            ))
+        if not gra_c:
+            for img_u in gra_imgs[:3]:
+                gra_c.extend(extract_products_with_gemini_vision(
+                    img_u, "gratis", "Gratis", "Dönemsel Katalog", "https://www.gratis.com/kampanyalar", gemini_key
+                ))
         print(f"  Gemini Vision çıkarılan: Watsons={len(wat_c)}, Gratis={len(gra_c)}")
-    else:
+    if not wat_c:
         wat_c = [x for x in existing_campaigns if x.get("storeId") == "watsons"]
+    if not gra_c:
         gra_c = [x for x in existing_campaigns if x.get("storeId") == "gratis"]
 
     _, extra_f = curated_verified_deals()
