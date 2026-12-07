@@ -5,6 +5,7 @@ BİM, A101, ŞOK, Migros, Gratis, Watsons ve EVE'nin herkese açık resmî
 sayfalarından güncel ürün, fiyat, gramaj ve katalog verilerini toplar.
 """
 
+import base64
 import json
 import os
 import re
@@ -350,43 +351,146 @@ def collect_eve() -> tuple[list[dict], list[dict]]:
     return campaigns, flyers
 
 
-def collect_watsons_flyers() -> list[dict]:
+def load_gemini_key() -> str:
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    env_file = ROOT_DIR / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if line.startswith("GEMINI_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+def extract_products_with_gemini_vision(
+    image_url: str,
+    store_id: str,
+    store_name: str,
+    valid_range: str,
+    source_url: str,
+    api_key: str,
+) -> list[dict]:
+    if not api_key or not api_key.startswith("AIza") or not image_url:
+        return []
+    try:
+        req_img = urllib.request.Request(image_url, headers=HEADERS)
+        with urllib.request.urlopen(req_img, context=CTX, timeout=20) as r:
+            img_bytes = r.read()
+            mime = r.headers.get_content_type() or "image/jpeg"
+        b64 = base64.b64encode(img_bytes).decode("ascii")
+        prompt = (
+            f"Bu {store_name} katalog/kampanya görselindeki net okunabilen indirimli ürünleri çıkar. "
+            "Sadece geçerli JSON dizisi döndür: "
+            '[{"title":"Ürün adı","brand":"Marka","price":129.90,"originalPrice":199.90,'
+            '"unitQuantity":"150 ml","promoSummary":"kısa özet","cardCondition":"Koşulsuz"}] '
+            "(originalPrice yoksa null yaz, fiyatı okunamayan ürünleri ekleme)."
+        )
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime, "data": b64}},
+                ]
+            }],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, context=CTX, timeout=30) as resp:
+            res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        text = res_json["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        if not isinstance(parsed, list):
+            return []
+        results = []
+        for idx, item in enumerate(parsed):
+            try:
+                price = float(item.get("price") or 0)
+            except (TypeError, ValueError):
+                continue
+            if price <= 0:
+                continue
+            orig_raw = item.get("originalPrice")
+            orig = float(orig_raw) if orig_raw else None
+            if orig and orig <= price:
+                orig = None
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            unit_qty = str(item.get("unitQuantity") or "").strip() or extract_unit_quantity(title)
+            results.append({
+                "id": f"{store_id}-ocr-{abs(hash(image_url)) % 100000}-{idx+1}",
+                "storeId": store_id,
+                "title": title,
+                "brand": str(item.get("brand") or store_name).strip(),
+                "category": guess_category(title, default="Kişisel Bakım"),
+                "price": price,
+                "originalPrice": orig,
+                "unitQuantity": unit_qty,
+                "unitPriceLabel": compute_unit_label(price, unit_qty),
+                "promoType": "standart_indirim" if orig else "aktuel",
+                "promoSummary": str(item.get("promoSummary") or f"Kasada {price:.2f} TL"),
+                "validFrom": valid_range,
+                "validUntil": valid_range,
+                "cardCondition": str(item.get("cardCondition") or "Koşulsuz"),
+                "regionConstraint": f"Tüm Türkiye {store_name} mağazaları",
+                "imageUrl": image_url,
+                "sourceUrl": source_url,
+                "verifiedAt": NOW_ISO,
+            })
+        return results
+    except Exception as e:
+        print(f"[WARN] Gemini Vision ({store_id}) error: {e}")
+        return []
+
+
+def collect_watsons_flyers() -> tuple[list[dict], list[str]]:
     flyers = []
+    page_imgs: list[str] = []
     try:
         html = fetch_text("https://katalog.watsons.com.tr/")
         pages = re.findall(r'https://view\.publitas\.com/[^"\'\s<>]+-at1600\.jpg', html)
-        unique_pages = list(dict.fromkeys(pages))[:4]
+        page_imgs = list(dict.fromkeys(pages))[:4]
         flyers.append({
             "id": "watsons-katalog-guncel",
             "storeId": "watsons",
             "title": "Watsons Güncel Dijital Katalog",
             "validRange": "Aylık Katalog",
             "sourceUrl": "https://katalog.watsons.com.tr/",
-            "coverImage": unique_pages[0] if unique_pages else "",
+            "coverImage": page_imgs[0] if page_imgs else "",
             "badge": "Resmî Katalog",
         })
     except Exception as e:
         print(f"[WARN] Watsons flyer error: {e}")
-    return flyers
+    return flyers, page_imgs
 
 
-def collect_gratis_flyers() -> list[dict]:
+def collect_gratis_flyers() -> tuple[list[dict], list[str]]:
     flyers = []
+    banner_imgs: list[str] = []
     try:
         html = fetch_text("https://www.gratis.com/kampanyalar")
         imgs = re.findall(r'https://api\.gratis\.retter\.io/[^"\'\\\s<>]+\.png', html)
+        banner_imgs = list(dict.fromkeys(imgs))[:4]
         flyers.append({
             "id": "gratis-kampanyalar-guncel",
             "storeId": "gratis",
             "title": "Gratis Güncel Kampanyalar & Aralık Kataloğu",
             "validRange": "Dönemsel Katalog",
             "sourceUrl": "https://www.gratis.com/kampanyalar",
-            "coverImage": imgs[0] if imgs else "",
+            "coverImage": banner_imgs[0] if banner_imgs else "",
             "badge": "Resmî Katalog",
         })
     except Exception as e:
         print(f"[WARN] Gratis flyer error: {e}")
-    return flyers
+    return flyers, banner_imgs
 
 
 def collect_sok_flyers() -> list[dict]:
@@ -691,25 +795,63 @@ def curated_verified_deals() -> tuple[list[dict], list[dict]]:
     return extra_campaigns, extra_flyers
 
 
+def load_existing_items(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("items", [])
+    except Exception:
+        return []
+
+
 def main():
     print("Market Kumbarası veri toplama başlatılıyor...")
+    existing_campaigns = load_existing_items(OUT_DIR / "campaigns.json")
+    existing_flyers = load_existing_items(OUT_DIR / "flyers.json")
+    gemini_key = load_gemini_key()
+
     bim_c, bim_f = collect_bim()
+    if not bim_c:
+        bim_c = [x for x in existing_campaigns if x.get("storeId") == "bim"]
+    if not bim_f:
+        bim_f = [x for x in existing_flyers if x.get("storeId") == "bim"]
     print(f"  BİM: {len(bim_c)} ürün, {len(bim_f)} afiş")
 
     eve_c, eve_f = collect_eve()
+    if not eve_c:
+        eve_c = [x for x in existing_campaigns if x.get("storeId") == "eve"]
     print(f"  EVE: {len(eve_c)} ürün, {len(eve_f)} afiş")
 
     migros_c = collect_migros()
+    if not migros_c:
+        migros_c = [x for x in existing_campaigns if x.get("storeId") == "migros"]
     print(f"  Migros: {len(migros_c)} ürün")
 
-    wat_f = collect_watsons_flyers()
-    gra_f = collect_gratis_flyers()
+    wat_f, wat_imgs = collect_watsons_flyers()
+    gra_f, gra_imgs = collect_gratis_flyers()
     sok_f = collect_sok_flyers()
     print(f"  Watsons/Gratis/ŞOK afişler: {len(wat_f) + len(gra_f) + len(sok_f)}")
 
-    extra_c, extra_f = curated_verified_deals()
+    wat_c: list[dict] = []
+    gra_c: list[dict] = []
+    if gemini_key.startswith("AIza"):
+        print("  Gemini Vision ile Watsons & Gratis katalog görselleri okunuyor...")
+        for img_u in wat_imgs[:3]:
+            wat_c.extend(extract_products_with_gemini_vision(
+                img_u, "watsons", "Watsons", "Aylık Katalog", "https://katalog.watsons.com.tr/", gemini_key
+            ))
+        for img_u in gra_imgs[:3]:
+            gra_c.extend(extract_products_with_gemini_vision(
+                img_u, "gratis", "Gratis", "Dönemsel Katalog", "https://www.gratis.com/kampanyalar", gemini_key
+            ))
+        print(f"  Gemini Vision çıkarılan: Watsons={len(wat_c)}, Gratis={len(gra_c)}")
+    else:
+        wat_c = [x for x in existing_campaigns if x.get("storeId") == "watsons"]
+        gra_c = [x for x in existing_campaigns if x.get("storeId") == "gratis"]
 
-    all_campaigns = migros_c + bim_c + eve_c
+    _, extra_f = curated_verified_deals()
+
+    all_campaigns = migros_c + bim_c + eve_c + wat_c + gra_c
     all_flyers = bim_f + extra_f + sok_f + gra_f + wat_f + eve_f
 
     (OUT_DIR / "campaigns.json").write_text(

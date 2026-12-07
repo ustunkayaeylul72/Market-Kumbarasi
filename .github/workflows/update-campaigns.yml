@@ -17,6 +17,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Kampanya verilerini güncelle
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/collect_campaigns.py
       - name: Değişiklikleri kaydet
         run: |
