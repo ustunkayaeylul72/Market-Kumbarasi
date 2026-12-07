@@ -302,31 +302,6 @@ Sadece geçerli bir JSON dizisi döndür (başka hiçbir açıklama yazma):
 [{"id":"1","title":"...","type":"yemek","prepTime":"20 dk","servingsOrSize":"3 kişilik","usedIngredients":["..."],"extraNeeded":["..."],"steps":["..."],"costNote":"opsiyonel"}]`;
 }
 
-export async function generateFreeAiSuggestions(
-  purchasedItem: string,
-  pantryItems: string[],
-): Promise<RecipeSuggestion[]> {
-  const prompt = buildAiPrompt(purchasedItem, pantryItems);
-  const res = await fetch('https://text.pollinations.ai/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      messages: [
-        { role: 'system', content: 'Sen Türkçe konuşan pratik bir mutfak ve ev ekonomisi asistanısın. Sadece geçerli JSON dizisi döndür.' },
-        { role: 'user', content: prompt },
-      ],
-      model: 'openai',
-      jsonMode: true,
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`AI servisi hatası: ${res.status}`);
-  }
-  const text = await res.text();
-  return parseAiJson(text);
-}
-
 export async function generateGeminiSuggestions(
   apiKey: string,
   purchasedItem: string,

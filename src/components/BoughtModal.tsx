@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PiggyBank, Sparkles, X } from 'lucide-react';
+import { Coins, Sparkles, X } from 'lucide-react';
 import { CampaignItem, PurchaseRecord, StoreId } from '../types';
 import { STORE_LIST } from '../data/stores';
 import { formatTL } from '../utils/matcher';
@@ -44,11 +44,11 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
-      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl animate-in fade-in slide-in-from-bottom-4">
+      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-              <PiggyBank className="h-5 w-5" />
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+              <Coins className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">Aldım & Kumbaraya Ekle</h2>
@@ -71,8 +71,8 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Örn: Doğadan Bitki Çayı 20'li"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              placeholder="Örn: İçim Süzme Peynir 750 g"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
             />
           </div>
 
@@ -82,7 +82,7 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
               <select
                 value={storeId}
                 onChange={(e) => setStoreId(e.target.value as StoreId)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
               >
                 {STORE_LIST.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -97,8 +97,8 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
                 type="text"
                 value={quantityNote}
                 onChange={(e) => setQuantityNote(e.target.value)}
-                placeholder="Örn: 2 Kutu (1000 g)"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                placeholder="Örn: 750 g"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
               />
             </div>
           </div>
@@ -111,8 +111,8 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
                 step="0.01"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
-                placeholder="80"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-emerald-700 focus:border-emerald-500 focus:outline-none"
+                placeholder="224"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-violet-700 focus:border-violet-500 focus:outline-none"
               />
             </div>
             <div>
@@ -122,15 +122,15 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
                 step="0.01"
                 value={normalAmount}
                 onChange={(e) => setNormalAmount(e.target.value)}
-                placeholder="125"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                placeholder="259"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-900">Kumbarana Eklenecek Tasarruf</span>
-            <span className="text-lg font-extrabold text-emerald-700">+{formatTL(savings)}</span>
+          <div className="rounded-2xl bg-violet-50 border border-violet-200 p-3 flex items-center justify-between">
+            <span className="text-xs font-semibold text-violet-900">Kumbarana Eklenecek Tasarruf</span>
+            <span className="text-lg font-extrabold text-violet-700">+{formatTL(savings)}</span>
           </div>
         </div>
 
@@ -138,7 +138,7 @@ export const BoughtModal: React.FC<BoughtModalProps> = ({ initialItem, onClose, 
           <button
             type="button"
             onClick={() => handleSubmit(false)}
-            className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.99]"
+            className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-violet-700 active:scale-[0.99]"
           >
             Kumbaraya Kaydet
           </button>
