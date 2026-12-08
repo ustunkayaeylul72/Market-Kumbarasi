@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T21:12:49Z",
+  "updatedAt": "2026-12-08T18:01:58Z",
   "count": 21,
   "items": [
     {
@@ -9,7 +9,8 @@
       "validRange": "01 Aralık Salı",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1720",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1721",
@@ -18,7 +19,8 @@
       "validRange": "02 Aralık Çarşamba",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1721",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1722",
@@ -27,7 +29,8 @@
       "validRange": "04 Aralık Cuma",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1722",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1723",
@@ -36,7 +39,8 @@
       "validRange": "06 Aralık Pazar",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1723",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1724",
@@ -45,7 +49,8 @@
       "validRange": "08 Aralık Salı",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1724",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1725",
@@ -54,7 +59,8 @@
       "validRange": "09 Aralık Çarşamba",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1725",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1726",
@@ -63,7 +69,8 @@
       "validRange": "11 Aralık Cuma",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1726",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1727",
@@ -72,7 +79,8 @@
       "validRange": "13 Aralık Pazar",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1727",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1731",
@@ -81,7 +89,8 @@
       "validRange": "15 Aralık Salı",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1731",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1730",
@@ -90,7 +99,8 @@
       "validRange": "01-31 Aralık",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1730",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1735",
@@ -99,7 +109,8 @@
       "validRange": "04-31 Aralık",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1735",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1729",
@@ -108,7 +119,8 @@
       "validRange": "05-11 Aralık",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1729",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "bim-flyer-1732",
@@ -117,7 +129,8 @@
       "validRange": "16 Aralık Çarşamba",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1732",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "poster"
     },
     {
       "id": "migros-migroskop",
@@ -126,7 +139,8 @@
       "validRange": "İki Haftalık Katalog",
       "sourceUrl": "https://www.migros.com.tr/kampanyalar",
       "coverImage": "https://assets.migrosone.com/sanalmarket-pweb-app/assets/icons/digital-magazine/migroskop.webp",
-      "badge": "Migroskop"
+      "badge": "Migroskop",
+      "kind": "campaign_page"
     },
     {
       "id": "a101-aldin-aldin",
@@ -135,7 +149,8 @@
       "validRange": "Perşembe & Hafta Sonu",
       "sourceUrl": "https://www.a101.com.tr/afisler",
       "coverImage": "",
-      "badge": "Resmî Afiş"
+      "badge": "Resmî Afiş",
+      "kind": "campaign_page"
     },
     {
       "id": "sok-flyer-1",
@@ -144,7 +159,8 @@
       "validRange": "Güncel Hafta",
       "sourceUrl": "https://www.sokmarket.com.tr/kampanyalar/4",
       "coverImage": "",
-      "badge": "Resmî Kampanya"
+      "badge": "Resmî Kampanya",
+      "kind": "campaign_page"
     },
     {
       "id": "sok-flyer-2",
@@ -153,7 +169,8 @@
       "validRange": "Güncel Hafta",
       "sourceUrl": "https://www.sokmarket.com.tr/kampanyalar/5",
       "coverImage": "",
-      "badge": "Resmî Kampanya"
+      "badge": "Resmî Kampanya",
+      "kind": "campaign_page"
     },
     {
       "id": "sok-flyer-3",
@@ -162,7 +179,8 @@
       "validRange": "Güncel Hafta",
       "sourceUrl": "https://www.sokmarket.com.tr/kampanyalar/172",
       "coverImage": "",
-      "badge": "Resmî Kampanya"
+      "badge": "Resmî Kampanya",
+      "kind": "campaign_page"
     },
     {
       "id": "gratis-kampanyalar-guncel",
@@ -171,7 +189,8 @@
       "validRange": "Dönemsel Katalog",
       "sourceUrl": "https://www.gratis.com/kampanyalar",
       "coverImage": "https://api.gratis.retter.io/1oakekr4e/CALL/Image/get/nZevFOB3ns_1024x1024.png",
-      "badge": "Resmî Katalog"
+      "badge": "Resmî Katalog",
+      "kind": "campaign_page"
     },
     {
       "id": "watsons-katalog-guncel",
@@ -180,7 +199,8 @@
       "validRange": "Aylık Katalog",
       "sourceUrl": "https://katalog.watsons.com.tr/",
       "coverImage": "https://view.publitas.com/223/3578667/pages/d1c7f3f7-5f90-4a9d-8f85-94e1efb1baad-at1600.jpg",
-      "badge": "Resmî Katalog"
+      "badge": "Resmî Katalog",
+      "kind": "catalog"
     },
     {
       "id": "eve-flyer-1",
@@ -189,7 +209,8 @@
       "validRange": "Güncel Kampanya",
       "sourceUrl": "https://www.eveshop.com.tr/kampanyalar",
       "coverImage": "",
-      "badge": "Resmî Katalog"
+      "badge": "Resmî Katalog",
+      "kind": "campaign_page"
     }
   ]
 }
