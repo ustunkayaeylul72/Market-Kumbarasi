@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-09T20:32:07Z",
-  "count": 21,
+  "updatedAt": "2026-12-10T22:21:22Z",
+  "count": 22,
   "items": [
     {
       "id": "bim-flyer-1720",
@@ -88,6 +88,16 @@
       "title": "BİM — 15 Aralık Salı",
       "validRange": "15 Aralık Salı",
       "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1731",
+      "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
+      "badge": "Resmî Afiş",
+      "kind": "poster"
+    },
+    {
+      "id": "bim-flyer-1733",
+      "storeId": "bim",
+      "title": "BİM — 18 Aralık Cuma",
+      "validRange": "18 Aralık Cuma",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1733",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
       "badge": "Resmî Afiş",
       "kind": "poster"
