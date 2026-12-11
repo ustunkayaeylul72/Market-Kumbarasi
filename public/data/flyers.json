@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T22:21:22Z",
+  "updatedAt": "2026-12-11T23:13:41Z",
   "count": 22,
   "items": [
     {
@@ -123,11 +123,11 @@
       "kind": "poster"
     },
     {
-      "id": "bim-flyer-1729",
+      "id": "bim-flyer-1736",
       "storeId": "bim",
-      "title": "BİM — 05-11 Aralık",
-      "validRange": "05-11 Aralık",
-      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1729",
+      "title": "BİM — 12-18 Aralık",
+      "validRange": "12-18 Aralık",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1736",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
       "badge": "Resmî Afiş",
       "kind": "poster"
