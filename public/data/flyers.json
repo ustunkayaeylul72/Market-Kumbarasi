@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T14:14:55Z",
+  "updatedAt": "2027-01-01T14:49:00Z",
   "count": 21,
   "items": [
     {
@@ -83,21 +83,21 @@
       "kind": "poster"
     },
     {
-      "id": "bim-flyer-1730",
+      "id": "bim-flyer-1750",
       "storeId": "bim",
-      "title": "BİM — 01-31 Aralık",
-      "validRange": "01-31 Aralık",
-      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1730",
+      "title": "BİM — 08 Ocak Cuma",
+      "validRange": "08 Ocak Cuma",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1750",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
       "badge": "Resmî Afiş",
       "kind": "poster"
     },
     {
-      "id": "bim-flyer-1735",
+      "id": "bim-flyer-1751",
       "storeId": "bim",
-      "title": "BİM — 04-31 Aralık",
-      "validRange": "04-31 Aralık",
-      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1735",
+      "title": "BİM — 10 Ocak Pazar",
+      "validRange": "10 Ocak Pazar",
+      "sourceUrl": "https://www.bim.com.tr/?Bim_AktuelTarihKey=1751",
       "coverImage": "https://www.bim.com.tr/uploads/images/logo.png",
       "badge": "Resmî Afiş",
       "kind": "poster"
